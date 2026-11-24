@@ -3,11 +3,12 @@ import { tokenStore } from "@/shared/services/http-client";
 
 const me = vi.fn();
 const switchRole = vi.fn();
+const logoutSvc = vi.fn();
 vi.mock("@/modules/auth/services/auth.service", () => ({
   authService: {
     me: (...a: unknown[]) => me(...a),
     login: vi.fn(),
-    logout: vi.fn(),
+    logout: (...a: unknown[]) => logoutSvc(...a),
     switchBranch: vi.fn(),
     switchRole: (...a: unknown[]) => switchRole(...a),
   },
@@ -102,5 +103,32 @@ describe("role aktif", () => {
     expect(tokenStore.access).toBe("B");
     expect(tokenStore.refresh).toBe("R");
     expect(useAuthStore.getState().can("stock.adjust")).toBe(true);
+  });
+});
+
+describe("akhir sesi", () => {
+  it("logout dengan token: sesi server dicabut lalu lokal dibersihkan", async () => {
+    logoutSvc.mockResolvedValue(null);
+    useAuthStore.setState({ user: { id: 1 } as never });
+    await useAuthStore.getState().logout();
+    expect(logoutSvc).toHaveBeenCalledTimes(1);
+    expect(tokenStore.access).toBeNull();
+    expect(useAuthStore.getState().user).toBeNull();
+  });
+
+  it("logout tanpa access token tidak memanggil server (tidak ada sesi untuk dicabut)", async () => {
+    tokenStore.clear();
+    await useAuthStore.getState().logout();
+    expect(logoutSvc).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().ready).toBe(true);
+  });
+
+  it("endSession hanya membersihkan lokal, tanpa request", () => {
+    useAuthStore.setState({ user: { id: 1 } as never });
+    useAuthStore.getState().endSession();
+    expect(logoutSvc).not.toHaveBeenCalled();
+    expect(tokenStore.access).toBeNull();
+    expect(tokenStore.refresh).toBeNull();
+    expect(useAuthStore.getState().user).toBeNull();
   });
 });

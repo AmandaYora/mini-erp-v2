@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  REFRESH_RETRY_DELAY_MS,
   RefreshUnreachableError,
   resetRefreshForTest,
   rotateForTest,
@@ -118,14 +119,74 @@ describe("rotasi refresh silang-tab (F1-10)", () => {
   });
 
   it("jaringan putus / 5xx bukan sesi habis: galat tak terjangkau, token tetap", async () => {
+    vi.useFakeTimers();
+    try {
+      tokenStore.set("A1", "R1");
+      const post = await mockedPost();
+      // Dua percobaan (satu ulangan) sama-sama gagal.
+      post.mockRejectedValueOnce({ isAxiosError: true, code: "ERR_NETWORK" });
+      post.mockRejectedValueOnce({ isAxiosError: true, code: "ERR_NETWORK" });
+      const first = expect(rotateForTest("R1")).rejects.toBeInstanceOf(RefreshUnreachableError);
+      await vi.advanceTimersByTimeAsync(REFRESH_RETRY_DELAY_MS);
+      await first;
+      resetRefreshForTest();
+      post.mockRejectedValueOnce({ isAxiosError: true, response: { status: 503, data: {} } });
+      post.mockRejectedValueOnce({ isAxiosError: true, response: { status: 503, data: {} } });
+      const second = expect(rotateForTest("R1")).rejects.toBeInstanceOf(RefreshUnreachableError);
+      await vi.advanceTimersByTimeAsync(REFRESH_RETRY_DELAY_MS);
+      await second;
+      expect(post).toHaveBeenCalledTimes(4);
+      expect(tokenStore.access).toBe("A1");
+      expect(tokenStore.refresh).toBe("R1");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+// Produksi 2026-11-23: refresh 16 dtk melewati timeout klien 15 dtk. Server
+// sudah memutar token, klien memegang yang lama, dan baru mencoba lagi saat
+// klik berikutnya — di luar grace = replay = semua sesi pengguna dicabut.
+describe("respons rotasi hilang (ADR-0028)", () => {
+  it("timeout lalu ulangan segera: pasangan dari ulangan dipakai", async () => {
+    vi.useFakeTimers();
+    try {
+      tokenStore.set("A1", "R1");
+      const post = await mockedPost();
+      post.mockRejectedValueOnce({ isAxiosError: true, code: "ECONNABORTED" });
+      post.mockResolvedValueOnce(refreshOk("A3", "R3"));
+      const pending = rotateForTest("R1");
+      await vi.advanceTimersByTimeAsync(REFRESH_RETRY_DELAY_MS);
+      expect(await pending).toBe("A3");
+      expect(post).toHaveBeenCalledTimes(2);
+      expect(post.mock.calls[1][1]).toEqual({ refreshToken: "R1" });
+      expect(tokenStore.refresh).toBe("R3");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("refresh_raced tanpa pasangan baru di storage: ulangi sekali, bukan pakai token basi", async () => {
+    vi.useFakeTimers();
+    try {
+      tokenStore.set("A1", "R1");
+      const post = await mockedPost();
+      post.mockRejectedValueOnce(refreshRaced());
+      post.mockResolvedValueOnce(refreshOk("A3", "R3"));
+      const pending = rotateForTest("R1");
+      await vi.advanceTimersByTimeAsync(REFRESH_RETRY_DELAY_MS);
+      expect(await pending).toBe("A3");
+      expect(post).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ditolak eksplisit (401) tidak diulang", async () => {
     tokenStore.set("A1", "R1");
     const post = await mockedPost();
-    post.mockRejectedValueOnce({ isAxiosError: true, code: "ERR_NETWORK" });
-    await expect(rotateForTest("R1")).rejects.toBeInstanceOf(RefreshUnreachableError);
-    resetRefreshForTest();
-    post.mockRejectedValueOnce({ isAxiosError: true, response: { status: 503, data: {} } });
-    await expect(rotateForTest("R1")).rejects.toBeInstanceOf(RefreshUnreachableError);
-    expect(tokenStore.access).toBe("A1");
-    expect(tokenStore.refresh).toBe("R1");
+    post.mockRejectedValueOnce({ isAxiosError: true, response: { status: 401, data: { success: false } } });
+    expect(await rotateForTest("R1")).toBeNull();
+    expect(post).toHaveBeenCalledTimes(1);
   });
 });

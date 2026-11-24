@@ -107,6 +107,13 @@ function refreshLock(): LockManager | null {
   return typeof locks?.request === "function" ? locks : null;
 }
 
+/** Jeda sebelum satu-satunya ulangan refresh; jauh di bawah grace server (30 dtk). */
+export const REFRESH_RETRY_DELAY_MS = 1500;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function rotate(knownRefresh: string | null): Promise<string | null> {
   if (!refreshing) {
     const run = async (): Promise<string | null> => {
@@ -116,23 +123,40 @@ async function rotate(knownRefresh: string | null): Promise<string | null> {
         // barunya, jangan panggil /refresh dengan token basi.
         if (current && current !== knownRefresh) return tokenStore.access;
         if (!current) return null;
-        try {
-          const res = await axios.post(
-            `${httpClient.defaults.baseURL}/api/v1/auth/refresh`,
-            { refreshToken: current },
-            { timeout: 15000 },
-          );
-          const pair = res.data?.data as { accessToken: string; refreshToken: string } | undefined;
-          if (!pair?.accessToken) return null;
-          tokenStore.set(pair.accessToken, pair.refreshToken);
-          return pair.accessToken;
-        } catch (e) {
-          // Tab lain menang di server dalam jendela grace: ambil pasangan
-          // terbaru yang ditulis tab pemenang ke storage.
-          if (isRefreshRaced(e)) return tokenStore.access;
-          // Hanya penolakan eksplisit server = sesi benar-benar habis.
-          if (isRefreshRejected(e)) return null;
-          throw new RefreshUnreachableError();
+        // Satu ulangan: bila respons rotasi hilang (timeout/5xx/jaringan),
+        // server sudah memutar token tapi kita masih memegang yang lama.
+        // Mengulang SEGERA jatuh di dalam jendela grace server, yang memutar
+        // sesi lagi dan mengirim pasangan yang benar-benar kita pegang
+        // (ADR-0028). Menunggu klik berikutnya bisa melewati grace = replay
+        // = semua sesi pengguna dicabut (produksi 2026-11-23).
+        for (let attempt = 0; ; attempt++) {
+          try {
+            const res = await axios.post(
+              `${httpClient.defaults.baseURL}/api/v1/auth/refresh`,
+              { refreshToken: current },
+              { timeout: 15000 },
+            );
+            const pair = res.data?.data as { accessToken: string; refreshToken: string } | undefined;
+            if (!pair?.accessToken) return null;
+            tokenStore.set(pair.accessToken, pair.refreshToken);
+            return pair.accessToken;
+          } catch (e) {
+            // Tab lain menang di server: pakai pasangan yang ditulisnya ke
+            // storage; bila belum ada, coba sekali lagi.
+            if (isRefreshRaced(e)) {
+              if (tokenStore.refresh !== current) return tokenStore.access;
+            } else if (isRefreshRejected(e)) {
+              // Hanya penolakan eksplisit server = sesi benar-benar habis.
+              return null;
+            }
+            if (attempt >= 1) {
+              if (isRefreshRaced(e)) return tokenStore.access;
+              throw new RefreshUnreachableError();
+            }
+            await sleep(REFRESH_RETRY_DELAY_MS);
+            // Tab lain sempat memutar selagi kita menunggu: pakai hasilnya.
+            if (tokenStore.refresh !== current) return tokenStore.access;
+          }
         }
       } finally {
         refreshing = null;
@@ -150,6 +174,13 @@ export { rotate as rotateForTest };
 // Mengosongkan single-flight antar test.
 export function resetRefreshForTest(): void {
   refreshing = null;
+}
+
+/** Access token yang dibawa request saat dikirim ("" bila tanpa token). */
+function sentBearer(config: AxiosRequestConfig): string {
+  const raw = (config.headers as Record<string, unknown> | undefined)?.Authorization;
+  const value = typeof raw === "string" ? raw : "";
+  return value.startsWith("Bearer ") ? value.slice("Bearer ".length) : "";
 }
 
 export type AuthExpiredHandler = () => void;
@@ -175,11 +206,31 @@ httpClient.interceptors.response.use(
     }
     const original = error.config as (AxiosRequestConfig & { _retried?: boolean }) | undefined;
     const status = error.response?.status ?? 0;
-    // Jangan refresh untuk endpoint auth sendiri (login/refresh gagal = kredensial salah).
+    // Jangan refresh untuk endpoint auth sendiri: login/refresh gagal = kredensial
+    // salah, dan 401 dari logout berarti sesinya memang sudah mati. Memperlakukan
+    // 401 logout sebagai "sesi habis" memanggil logout lagi tanpa henti, dan
+    // iterasi berikutnya ikut mencabut sesi dari login baru (produksi 2026-11-24).
     const url = original?.url ?? "";
-    const isAuthCall = url.includes("/api/v1/auth/login") || url.includes("/api/v1/auth/refresh");
+    const isAuthCall = ["/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout"].some((p) =>
+      url.includes(p),
+    );
     if (status === 401 && original && !original._retried && !isAuthCall) {
       original._retried = true;
+      const sent = sentBearer(original);
+      const current = tokenStore.access;
+      // Respons basi: token sudah berganti (login baru / refresh tab lain)
+      // selagi request ini berjalan. Ulangi dengan token sekarang, jangan
+      // memutar atau mengakhiri sesi yang baru.
+      if (current && sent !== current) {
+        loadingBus.end();
+        original.headers = { ...original.headers, Authorization: `Bearer ${current}` };
+        return httpClient(original);
+      }
+      // Tanpa token sama sekali: tidak ada sesi yang bisa berakhir.
+      if (!current && !tokenStore.refresh) {
+        loadingBus.end();
+        return Promise.reject(toApiError(error));
+      }
       // Token yang dikenal saat gagal: bila tab lain memutar selagi kita
       // antre, rotate memakai pasangan barunya tanpa /refresh ulang (F1-10).
       let token: string | null;

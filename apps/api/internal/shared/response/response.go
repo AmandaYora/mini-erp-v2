@@ -61,8 +61,32 @@ func FailErr(w http.ResponseWriter, err error) {
 	Fail(w, apperror.Internal(err))
 }
 
+// CauseRecorder is implemented by the request logger's writer: Fail hands it
+// the hidden cause of an internal error so the request's log line carries it
+// (never the response body).
+type CauseRecorder interface {
+	RecordErrorCause(err error)
+}
+
+// recordCause offers err to every CauseRecorder in w's Unwrap chain.
+func recordCause(w http.ResponseWriter, err error) {
+	for w != nil {
+		if r, ok := w.(CauseRecorder); ok {
+			r.RecordErrorCause(err)
+		}
+		u, ok := w.(interface{ Unwrap() http.ResponseWriter })
+		if !ok {
+			return
+		}
+		w = u.Unwrap()
+	}
+}
+
 // Fail writes {success:false,message,errors?} with the status mapped from the error code.
 func Fail(w http.ResponseWriter, err *apperror.AppError) {
+	if err.Code == apperror.CodeInternal && err.Err != nil {
+		recordCause(w, err.Err)
+	}
 	writeJSON(w, apperror.HTTPStatus(err.Code), errorBody{
 		Success: false,
 		Message: err.Message,

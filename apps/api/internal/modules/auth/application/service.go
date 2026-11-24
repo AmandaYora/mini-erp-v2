@@ -28,8 +28,11 @@ import (
 // from creation (OQ-A02): sliding refresh never extends past this point.
 const AbsoluteSessionLifetime = 30 * 24 * time.Hour
 
-// RefreshReuseGrace tolerates concurrent refresh from two tabs (F1-10, A-21):
-// reuse of the previous hash within this window is a race, not an attack.
+// RefreshReuseGrace tolerates reuse of the previous refresh token right after a
+// rotation (F1-10, A-21, ADR-0028): a concurrent tab, or a client whose
+// rotation response was lost (timeout, 500, mobile drop) and retries with the
+// token it still holds. Inside the window the session is rotated again;
+// outside it the reuse is a replay.
 const RefreshReuseGrace = 30 * time.Second
 
 // Failed-login allowances per minute. Only failures count, so a user who
@@ -281,7 +284,8 @@ func (s *Service) LoginWithMeta(ctx context.Context, identifier, password string
 		return nil, appErr(err)
 	}
 	if len(roleIDs) == 0 {
-		return nil, apperror.Unauthorized()
+		// The password was right, so naming the cause leaks nothing.
+		return nil, &apperror.AppError{Code: apperror.CodeUnauthorized, Message: "Akun belum memiliki peran, hubungi administrator"}
 	}
 	access, err := s.users.GetBranchAccess(ctx, u.ID)
 	if err != nil {
@@ -413,10 +417,12 @@ type RefreshResult struct {
 	RefreshToken string `json:"refreshToken"`
 }
 
-// Refresh rotates the refresh token with CAS + grace (F1-10, A-21). Reuse of
-// the previous hash inside RefreshReuseGrace is a concurrent-tab race: answer
-// 401 refresh_raced without killing sessions. Outside the window it is a real
-// replay: revoke all user sessions.
+// Refresh rotates the refresh token with CAS + grace (F1-10, A-21, ADR-0028).
+// Reuse of the previous hash inside RefreshReuseGrace rotates the session
+// again: the caller is a sibling tab or a client that never received the
+// last rotation, and both must keep the session. Only a CAS lost to a request
+// still in flight answers 401 refresh_raced. Outside the window the reuse is a
+// real replay: revoke all user sessions.
 func (s *Service) Refresh(ctx context.Context, refreshToken string) (*RefreshResult, *apperror.AppError) {
 	h := hashOf(refreshToken)
 	rec, err := s.repo.GetSessionByRefreshHash(ctx, h)
@@ -424,13 +430,23 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (*RefreshRes
 		return nil, apperror.Internal(err)
 	}
 	now := time.Now().UTC()
+	// casHash is the hash the rotation must replace: the presented one, or the
+	// session's current one when a previous token is re-presented in grace.
+	casHash := h
 	if rec == nil {
-		if prev, err := s.repo.GetSessionByPrevHash(ctx, h); err != nil {
+		prev, err := s.repo.GetSessionByPrevHash(ctx, h)
+		if err != nil {
 			return nil, apperror.Internal(err)
-		} else if prev != nil && !prev.RevokedAt.Valid {
-			if prev.RotatedAt.Valid && now.Sub(prev.RotatedAt.Time) <= RefreshReuseGrace {
-				return nil, &apperror.AppError{Code: apperror.CodeRefreshRaced, Message: "Sesi disegarkan di tab lain, coba lagi"}
-			}
+		}
+		switch {
+		case prev == nil || prev.RevokedAt.Valid:
+			return nil, apperror.Unauthorized()
+		case prev.RotatedAt.Valid && now.Sub(prev.RotatedAt.Time) <= RefreshReuseGrace:
+			// Lost response or sibling tab: rotate the session forward so the
+			// caller gets a pair it actually holds. Every later check
+			// (expiry, absolute cap, user status) still applies.
+			rec, casHash = prev, prev.RefreshHash
+		default:
 			ip, ua := "", ""
 			if info := reqctx.From(ctx); info != nil {
 				ip = info.IP
@@ -441,8 +457,8 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (*RefreshRes
 			if s.audit != nil {
 				_ = s.audit.Log(ctx, auditcontracts.Entry{Action: "auth.refresh_replay", Entity: "user", EntityID: prev.UserID, BranchID: 0, ActorID: prev.UserID})
 			}
+			return nil, apperror.Unauthorized()
 		}
-		return nil, apperror.Unauthorized()
 	}
 	if rec.RevokedAt.Valid || now.After(rec.ExpiresAt) {
 		return nil, apperror.Unauthorized()
@@ -476,15 +492,18 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (*RefreshRes
 	if expiry.After(rec.AbsoluteExpiresAt) {
 		expiry = rec.AbsoluteExpiresAt
 	}
-	rows, err := s.repo.Rotate(ctx, rec.ID, h, hash, expiry)
+	// Detached from the request: a client that gives up mid-statement must not
+	// leave a rotation the server committed but reported as a 500.
+	rows, err := s.repo.Rotate(context.WithoutCancel(ctx), rec.ID, casHash, hash, expiry)
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
 	if rows == 0 {
-		// Lost the CAS race: reread; inside grace it is the sibling tab.
+		// Lost the CAS race to a request still in flight: reread; inside
+		// grace it is the sibling, whose pair the client reads from storage.
 		if cur, err := s.repo.GetSessionByID(ctx, rec.ID); err != nil {
 			return nil, apperror.Internal(err)
-		} else if cur != nil && cur.PrevRefreshHash.Valid && cur.PrevRefreshHash.String == h &&
+		} else if cur != nil && cur.PrevRefreshHash.Valid && cur.PrevRefreshHash.String == casHash &&
 			cur.RotatedAt.Valid && now.Sub(cur.RotatedAt.Time) <= RefreshReuseGrace {
 			return nil, &apperror.AppError{Code: apperror.CodeRefreshRaced, Message: "Sesi disegarkan di tab lain, coba lagi"}
 		}

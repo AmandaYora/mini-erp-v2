@@ -74,6 +74,14 @@ func Unauthorized() *AppError {
 	return &AppError{Code: CodeUnauthorized, Message: "Sesi berakhir, silakan login kembali"}
 }
 
+// InvalidCredentials is the 401 for a refused login: unknown identifier,
+// inactive account, or wrong password. One sentence for every cause so the
+// answer never reveals which one matched, and it is not the "session ended"
+// wording, which made a typo look like a server problem.
+func InvalidCredentials() *AppError {
+	return &AppError{Code: CodeUnauthorized, Message: "Nama pengguna/email atau kata sandi salah"}
+}
+
 // Forbidden is the fail-closed default: no permission, no access.
 func Forbidden() *AppError {
 	return &AppError{Code: CodeForbidden, Message: "Anda tidak memiliki akses"}

@@ -85,14 +85,18 @@ func TestLoginByUsernameOrEmail(t *testing.T) {
 			t.Errorf("login %q: %v", id, err)
 		}
 	}
+	// Unknown identifier and wrong password give the same code AND sentence,
+	// and never the "session ended" wording (production 2026-11-24: typos
+	// looked like a server fault).
+	want := apperror.InvalidCredentials().Message
 	for _, bad := range []string{"", "   ", "tidak-ada@toko.test"} {
 		_, err := svc.LoginWithMeta(ctx(), bad, "rahasia-kuat-1", f3bMeta("10.1.1.2", ""))
-		if err == nil || err.Code != apperror.CodeUnauthorized {
-			t.Errorf("login %q: err=%v, want unauthorized", bad, err)
+		if err == nil || err.Code != apperror.CodeUnauthorized || err.Message != want {
+			t.Errorf("login %q: err=%v, want unauthorized %q", bad, err, want)
 		}
 	}
-	if _, err := svc.LoginWithMeta(ctx(), "budi@toko.test", "salah-salah-1", f3bMeta("10.1.1.3", "")); err == nil || err.Code != apperror.CodeUnauthorized {
-		t.Errorf("wrong password: err=%v, want unauthorized", err)
+	if _, err := svc.LoginWithMeta(ctx(), "budi@toko.test", "salah-salah-1", f3bMeta("10.1.1.3", "")); err == nil || err.Code != apperror.CodeUnauthorized || err.Message != want {
+		t.Errorf("wrong password: err=%v, want unauthorized %q", err, want)
 	}
 
 	// HTTP payload compatibility: identifier, legacy username, email.

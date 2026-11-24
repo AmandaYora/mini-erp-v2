@@ -22,6 +22,8 @@ interface AuthState {
   /** Ganti role aktif lalu muat ulang izin (/auth/me). */
   switchRole: (roleId: number) => Promise<void>;
   logout: () => Promise<void>;
+  /** Bersihkan sesi lokal saja (server sudah menolak sesi; tidak ada yang dicabut). */
+  endSession: () => void;
   can: (perm: string) => boolean;
 }
 
@@ -90,11 +92,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: async () => {
-    try {
-      await authService.logout();
-    } catch {
-      // Token mati pun sesi lokal tetap dibersihkan.
+    // Tanpa access token tidak ada sesi server yang bisa dicabut.
+    if (tokenStore.access) {
+      try {
+        await authService.logout();
+      } catch {
+        // Token mati pun sesi lokal tetap dibersihkan.
+      }
     }
+    get().endSession();
+  },
+
+  endSession: () => {
     tokenStore.clear();
     set({ user: null, branch: null, permissions: [], company: null, activeRole: null, availableRoles: [], pendingBranches: [], ready: true });
   },
@@ -107,11 +116,17 @@ useAuthStore.subscribe((s, prev) => {
   if (s.user?.id !== prev.user?.id) setPrefsOwner(s.user?.id);
 });
 
-/** Sekali saat boot: refresh gagal total = tendang ke login. */
+/**
+ * Sekali saat boot: refresh gagal total = tendang ke login.
+ * Sesi sudah ditolak server, jadi cukup bersihkan sesi lokal: memanggil
+ * POST /auth/logout di sini hanya menghasilkan 401 lagi (dulu memicu loop
+ * logout tanpa henti, dan iterasi yang tersisa mencabut sesi login baru).
+ */
 export function wireAuthExpiry(onExpired: () => void) {
   if (expiredWired) return;
   expiredWired = true;
   setAuthExpiredHandler(() => {
-    useAuthStore.getState().logout().finally(onExpired);
+    useAuthStore.getState().endSession();
+    onExpired();
   });
 }

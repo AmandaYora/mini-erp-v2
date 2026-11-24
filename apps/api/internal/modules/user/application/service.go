@@ -387,7 +387,7 @@ func (s *Service) VerifyCredentials(ctx context.Context, identifier, password st
 	}
 	if u == nil || u.Status != "active" {
 		burnPasswordTime(password)
-		return nil, apperror.Unauthorized()
+		return nil, apperror.InvalidCredentials()
 	}
 	hash, err := s.repo.GetPasswordHash(ctx, u.ID)
 	if err != nil {
@@ -396,10 +396,10 @@ func (s *Service) VerifyCredentials(ctx context.Context, identifier, password st
 	// Over-long input is a wrong credential, never truncated and never a 500.
 	if len([]byte(password)) > domain.MaxPasswordBytes {
 		burnPasswordTime(password[:domain.MaxPasswordBytes])
-		return nil, apperror.Unauthorized()
+		return nil, apperror.InvalidCredentials()
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)); err != nil {
-		return nil, apperror.Unauthorized()
+		return nil, apperror.InvalidCredentials()
 	}
 	s.upgradeHashIfWeak(ctx, u.ID, hash, password)
 	return u, nil

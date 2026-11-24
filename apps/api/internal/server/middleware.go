@@ -23,7 +23,11 @@ type statusWriter struct {
 	http.ResponseWriter
 	status int
 	bytes  int
+	cause  error // hidden cause of an internal error (response.Fail)
 }
+
+// RecordErrorCause implements response.CauseRecorder.
+func (w *statusWriter) RecordErrorCause(err error) { w.cause = err }
 
 func (w *statusWriter) WriteHeader(code int) {
 	w.status = code
@@ -186,6 +190,9 @@ func requestLog(log *slog.Logger, next http.Handler) http.Handler {
 			"user_id", uid,
 			"branch_id", bid,
 			"ua", r.UserAgent(),
+		}
+		if sw.cause != nil {
+			attrs = append(attrs, "error", sw.cause.Error())
 		}
 		switch {
 		case sw.status >= 500:

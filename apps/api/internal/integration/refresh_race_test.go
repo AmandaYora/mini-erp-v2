@@ -9,32 +9,76 @@ import (
 	"mini-erp/internal/shared/apperror"
 )
 
-// TestRefreshRaceWithinGrace (F1-10, A-21): memakai token lama di dalam
-// jendela grace = race antar-tab yang sah: 401 refresh_raced TANPA mencabut
-// sesi; token baru tetap bisa dipakai.
-func TestRefreshRaceWithinGrace(t *testing.T) {
+// TestRefreshReuseWithinGraceRecovers (F1-10, A-21, ADR-0028): a client whose
+// rotation response was lost (timeout/500/mobile drop) still holds the old
+// token. Re-presenting it inside the grace window must hand it a working pair
+// and keep the session; it must not end in a replay revocation later.
+// Production 2026-11-23: a 16 s refresh outlived the 15 s client timeout, the
+// client kept retrying the old token and was logged out of every device.
+func TestRefreshReuseWithinGraceRecovers(t *testing.T) {
 	freshDB(t)
 	fx := newShop(t, ctx())
 	makeUser(t, fx.branchID, "target", "rahasia-kuat-1")
+	svc := testMods.auth.Service()
 
-	first, err := testMods.auth.Service().Login(ctx(), "target", "rahasia-kuat-1", testIP())
+	first, err := svc.Login(ctx(), "target", "rahasia-kuat-1", testIP())
 	if err != nil {
 		t.Fatalf("login: %v", err)
 	}
-	second, err := testMods.auth.Service().Refresh(ctx(), first.RefreshToken)
+	// Rotation the client never receives.
+	lost, err := svc.Refresh(ctx(), first.RefreshToken)
 	if err != nil {
 		t.Fatalf("refresh pertama: %v", err)
 	}
-	// Tab yang kalah memakai token lama dalam grace.
-	if _, rerr := testMods.auth.Service().Refresh(ctx(), first.RefreshToken); rerr == nil || rerr.Code != apperror.CodeRefreshRaced {
-		t.Fatalf("refresh lama dalam grace: err=%v, want refresh_raced", rerr)
+	// The client retries with the token it still holds.
+	recovered, rerr := svc.Refresh(ctx(), first.RefreshToken)
+	if rerr != nil {
+		t.Fatalf("refresh ulang token lama dalam grace: %v, want pasangan baru", rerr)
 	}
-	// Sesi tetap hidup: token baru bisa dipakai, dan access valid.
-	third, err := testMods.auth.Service().Refresh(ctx(), second.RefreshToken)
+	mustVerify(t, recovered.AccessToken)
+	// A sibling tab that did receive the lost pair is still inside the grace.
+	if _, rerr := svc.Refresh(ctx(), lost.RefreshToken); rerr != nil {
+		t.Fatalf("token pasangan yang hilang dalam grace: %v", rerr)
+	}
+
+	// Beyond the grace window nothing was revoked: a fresh login's session
+	// and the current pair keep working.
+	again, err := svc.Login(ctx(), "target", "rahasia-kuat-1", testIP())
 	if err != nil {
-		t.Fatalf("refresh dengan token baru: %v, sesi harus hidup", err)
+		t.Fatalf("login ulang: %v", err)
 	}
-	mustVerify(t, third.AccessToken)
+	if _, rerr := svc.Refresh(ctx(), again.RefreshToken); rerr != nil {
+		t.Fatalf("sesi lain ikut mati: %v", rerr)
+	}
+}
+
+// TestRefreshOldTokenAfterRecoveryIsPlainRejection: once the session rotated
+// past it twice, the oldest token matches nothing; it is refused without
+// revoking the session the client now holds.
+func TestRefreshOldTokenAfterRecoveryIsPlainRejection(t *testing.T) {
+	freshDB(t)
+	fx := newShop(t, ctx())
+	makeUser(t, fx.branchID, "target", "rahasia-kuat-1")
+	svc := testMods.auth.Service()
+
+	first, err := svc.Login(ctx(), "target", "rahasia-kuat-1", testIP())
+	if err != nil {
+		t.Fatalf("login: %v", err)
+	}
+	second, err := svc.Refresh(ctx(), first.RefreshToken)
+	if err != nil {
+		t.Fatalf("refresh: %v", err)
+	}
+	third, err := svc.Refresh(ctx(), second.RefreshToken)
+	if err != nil {
+		t.Fatalf("refresh kedua: %v", err)
+	}
+	if _, rerr := svc.Refresh(ctx(), first.RefreshToken); rerr == nil || rerr.Code != apperror.CodeUnauthorized {
+		t.Fatalf("token tertua: err=%v, want 401 biasa", rerr)
+	}
+	if _, rerr := svc.Refresh(ctx(), third.RefreshToken); rerr != nil {
+		t.Fatalf("sesi harus tetap hidup: %v", rerr)
+	}
 }
 
 // TestRefreshReplayBeyondGrace (F1-10): token lama di luar jendela grace =
@@ -72,7 +116,7 @@ func TestRefreshReplayBeyondGrace(t *testing.T) {
 }
 
 // TestConcurrentRefreshSingleWinner (F1-10): dua Refresh bersamaan dengan
-// token sama menghasilkan tepat satu sukses; sesi tetap hidup.
+// token sama: minimal satu sukses, yang kalah hanya refresh_raced; sesi hidup.
 func TestConcurrentRefreshSingleWinner(t *testing.T) {
 	freshDB(t)
 	fx := newShop(t, ctx())
@@ -100,16 +144,23 @@ func TestConcurrentRefreshSingleWinner(t *testing.T) {
 		}(i)
 	}
 	wg.Wait()
+	// The CAS lets one rotation in at a time: a request that lost to one
+	// still in flight answers refresh_raced; one that arrives after the
+	// commit re-presents the old token inside grace and rotates again
+	// (ADR-0028). Either way nobody is logged out.
 	wins := 0
 	var winner string
 	for _, r := range results {
-		if len(r) > 0 && r[:6] != "gagal:" {
+		switch {
+		case len(r) > 0 && r[:6] != "gagal:":
 			wins++
 			winner = r
+		case r != "gagal:"+string(apperror.CodeRefreshRaced):
+			t.Fatalf("hasil kalah harus refresh_raced, got %q", r)
 		}
 	}
-	if wins != 1 {
-		t.Fatalf("pemenang = %d, want tepat 1 (hasil: %v)", wins, results)
+	if wins == 0 {
+		t.Fatalf("tidak ada pemenang (hasil: %v)", results)
 	}
 	// Sesi hidup: token pemenang bisa dipakai lagi.
 	if _, err := testMods.auth.Service().Refresh(ctx(), winner); err != nil {

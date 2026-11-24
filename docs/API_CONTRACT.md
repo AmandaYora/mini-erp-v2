@@ -138,8 +138,8 @@ Endpoint yang sudah ada hari ini:
 
 | Method | Path | Keterangan |
 |---|---|---|
-| `POST` | `/api/v1/auth/login` | Login (public, rate-limit) → access+refresh JWT, cabang otomatis/default/pilih |
-| `POST` | `/api/v1/auth/refresh` | Rotasi refresh token (replay = seluruh sesi dicabut) |
+| `POST` | `/api/v1/auth/login` | Login (public, rate-limit) → access+refresh JWT, cabang otomatis/default/pilih. Ditolak → 401 "Nama pengguna/email atau kata sandi salah" (sama untuk semua penyebab, ADR-0028) |
+| `POST` | `/api/v1/auth/refresh` | Rotasi refresh token. Token sebelumnya dalam grace 30 dtk → sesi diputar lagi, pasangan baru (respons hilang, ADR-0028); kalah CAS dari request yang masih berjalan → 401 `refresh_raced`; di luar grace = replay = seluruh sesi dicabut |
 | `POST` | `/api/v1/auth/logout` | Cabut sesi pemanggil |
 | `GET` | `/api/v1/auth/me` | Identitas + cabang aktif (`branch.address`/`branch.city` untuk kop dokumen cetak) + permission segar + profil perusahaan |
 | `POST` | `/api/v1/auth/switch-branch` | Pindah cabang aktif (cabang nonaktif = 403 berpesan) |
