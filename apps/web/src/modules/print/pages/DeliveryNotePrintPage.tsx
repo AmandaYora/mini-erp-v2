@@ -11,6 +11,9 @@
 // Multi-halaman (temuan 3): barang dipecah per 8 dan SETIAP lembar adalah dokumen lengkap — kop,
 // judul + nomor, pihak, 8 slot barang (pengisi di lembar terakhir), STATUS, tanda tangan, dan
 // "Halaman X dari Y" — karena lembar karbon disobek per lembar (brief desain-cetak-sj-paging).
+//
+// Baris barang = satu per produk + varian + satuan (mergeDeliveryItems), seperti sistem lama: SJ v2
+// menyimpan satu baris per lokasi gudang asal barang, rincian itu tidak tercetak.
 
 import { useState, type ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
@@ -40,6 +43,7 @@ import {
   deliveryItemLine,
   deliveryPartyBlock,
   deliveryStatusLabel,
+  mergeDeliveryItems,
   paginateDeliveryLines,
   productLinesForNote,
 } from "@/modules/print/lib/delivery-document";
@@ -112,7 +116,8 @@ export default function DeliveryNotePrintPage() {
   const staffName = order?.createdByName?.trim() || "—";
   const userName = user?.fullName?.trim() || "—";
   const statusText = deliveryStatusLabel(note.status, order?.paymentStatus, order?.paymentTerms, unorderedDirect);
-  const rows = note.items.map((item) => {
+  // Satu baris per barang: pecahan per lokasi gudang digabung (temuan production 2026-12-19).
+  const rows = mergeDeliveryItems(note.items).map((item) => {
     const line = deliveryItemLine(item, nameLines);
     return { item, name: line !== null ? printItemName(line) : `#${item.productId}/${item.variantId}` };
   });

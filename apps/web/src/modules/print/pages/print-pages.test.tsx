@@ -229,7 +229,7 @@ describe("surat jalan (sama dengan sistem lama)", () => {
   });
 
   it("20 barang = 3 lembar lengkap (kop, pihak, tanda tangan, Halaman X dari 3); No berlanjut; Bersambung kecuali terakhir", async () => {
-    const items = Array.from({ length: 20 }, (_, i) => ({ id: i + 1, productId: 11, variantId: 110, locationId: 1, uom: "sak", uomFactor: 1, qty: i + 1, qtyBase: i + 1 }));
+    const items = Array.from({ length: 20 }, (_, i) => ({ id: i + 1, productId: 100 + i, variantId: 1000 + i, locationId: 1, uom: "sak", uomFactor: 1, qty: i + 1, qtyBase: i + 1 }));
     fetchDelivery.mockResolvedValue({ note: note({ items }), order: order() });
     const { container } = renderAt("/print/delivery/3", "/print/delivery/:id", <DeliveryNotePrintPage />);
     await screen.findAllByText("SURAT JALAN");
@@ -250,6 +250,19 @@ describe("surat jalan (sama dengan sistem lama)", () => {
     expect(within(sheets[2]).getByText("Barang 17–20 dari 20")).toBeTruthy();
     expect(sheets[2].querySelectorAll("tr.sj-filler")).toHaveLength(4);
     expect(screen.getByText("3 halaman")).toBeTruthy();
+  });
+
+  it("barang sama yang diambil dari dua lokasi gudang tercetak satu baris (temuan 21 + 29 SAK)", async () => {
+    const items = [
+      { id: 1, productId: 11, variantId: 110, locationId: 3, uom: "sak", uomFactor: 1, qty: 21, qtyBase: 21 },
+      { id: 2, productId: 11, variantId: 110, locationId: 7, uom: "sak", uomFactor: 1, qty: 29, qtyBase: 29 },
+    ];
+    fetchDelivery.mockResolvedValue({ note: note({ items }), order: order() });
+    const { container } = renderAt("/print/delivery/3", "/print/delivery/:id", <DeliveryNotePrintPage />);
+    expect(await screen.findByText("Barang 1–1 dari 1")).toBeTruthy();
+    const rows = Array.from(container.querySelectorAll("tbody tr:not(.sj-filler)"));
+    expect(rows).toHaveLength(1);
+    expect(Array.from(rows[0].querySelectorAll("td")).map((td) => td.textContent)).toEqual(["1", "50", "sak", "Semen", ""]);
   });
 
   it("satu barang tetap Halaman 1 dari 1 dengan 8 slot", async () => {

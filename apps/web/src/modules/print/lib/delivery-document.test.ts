@@ -3,6 +3,7 @@ import {
   deliveryItemLine,
   deliveryPartyBlock,
   deliveryStatusLabel,
+  mergeDeliveryItems,
   paginateDeliveryLines,
   productLinesForNote,
   type SheetChunk,
@@ -77,6 +78,53 @@ describe("baris SO untuk baris surat jalan", () => {
     expect(deliveryItemLine({ productId: 1, variantId: 10, uom: "pcs" }, lines)?.productName).toBe("Paku (pcs)");
     expect(deliveryItemLine({ productId: 1, variantId: 10, uom: "kg" }, lines)?.productName).toBe("Paku (dus)");
     expect(deliveryItemLine({ productId: 2, variantId: 20, uom: "pcs" }, lines)).toBeNull();
+  });
+});
+
+describe("baris cetak surat jalan: satu per barang, bukan per lokasi gudang", () => {
+  const it0 = (id: number, over: Partial<{ productId: number; variantId: number; uom: string; locationId: number; qty: number }> = {}) => ({
+    id,
+    productId: 11,
+    variantId: 110,
+    locationId: id,
+    uom: "SAK",
+    uomFactor: 1,
+    qty: 1,
+    qtyBase: 1,
+    ...over,
+  });
+
+  it("produk + varian + satuan sama dari dua lokasi = satu baris, qty dijumlah (temuan 21 + 29 SAK)", () => {
+    const merged = mergeDeliveryItems([it0(1, { locationId: 3, qty: 21 }), it0(2, { locationId: 7, qty: 29 })]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]).toMatchObject({ id: 1, productId: 11, variantId: 110, uom: "SAK", qty: 50 });
+  });
+
+  it("satuan atau varian berbeda tetap terpisah; urutan = kemunculan pertama", () => {
+    const merged = mergeDeliveryItems([
+      it0(1, { productId: 20, qty: 2 }),
+      it0(2, { qty: 21 }),
+      it0(3, { uom: "KG", qty: 5 }),
+      it0(4, { variantId: 111, qty: 1 }),
+      it0(5, { productId: 20, qty: 3 }),
+      it0(6, { qty: 29 }),
+    ]);
+    expect(merged.map((m) => [m.productId, m.variantId, m.uom, m.qty])).toEqual([
+      [20, 110, "SAK", 5],
+      [11, 110, "SAK", 50],
+      [11, 110, "KG", 5],
+      [11, 111, "SAK", 1],
+    ]);
+  });
+
+  it("qty desimal dijumlah tanpa sisa pembulatan biner", () => {
+    expect(mergeDeliveryItems([it0(1, { qty: 0.1 }), it0(2, { qty: 0.2 })])[0].qty).toBe(0.3);
+  });
+
+  it("tidak mengubah baris masukan", () => {
+    const input = [it0(1, { qty: 21 }), it0(2, { qty: 29 })];
+    mergeDeliveryItems(input);
+    expect(input.map((i) => i.qty)).toEqual([21, 29]);
   });
 });
 

@@ -42,6 +42,33 @@ export function deliveryItemLine<L extends OrderLineKey>(item: NoteItemKey, line
   return lines.find((l) => same(l) && l.uom === item.uom) ?? lines.find(same) ?? null;
 }
 
+/** Pembulatan penjumlahan qty desimal (qty disimpan DECIMAL(24,12) di server). */
+const QTY_SCALE = 1e9;
+
+/**
+ * Baris cetak surat jalan: satu per produk + varian + satuan, qty dijumlah, urutan menurut
+ * kemunculan pertama. Di v2 satu barang yang diambil dari beberapa lokasi gudang tersimpan sebagai
+ * beberapa baris SJ (satu per lokasi, jejak stok keluar); sistem lama menyimpan satu baris per barang
+ * dengan alokasi lokasi terpisah, dan cetaknya hanya menampilkan baris barang (ADR-0018 D12).
+ * Baris hasil memakai data baris pertama (id untuk kunci React) dengan qty/qtyBase total.
+ */
+export function mergeDeliveryItems<T extends NoteItemKey & { qty: number; qtyBase?: number }>(items: readonly T[]): T[] {
+  const byKey = new Map<string, T>();
+  for (const it of items) {
+    const key = `${it.productId}/${it.variantId}/${it.uom}`;
+    const prev = byKey.get(key);
+    if (prev === undefined) {
+      byKey.set(key, { ...it });
+      continue;
+    }
+    prev.qty = Math.round((prev.qty + it.qty) * QTY_SCALE) / QTY_SCALE;
+    if (prev.qtyBase !== undefined && it.qtyBase !== undefined) {
+      prev.qtyBase = Math.round((prev.qtyBase + it.qtyBase) * QTY_SCALE) / QTY_SCALE;
+    }
+  }
+  return [...byKey.values()];
+}
+
 interface ProductLikeVariant {
   id: number;
   code: string;
