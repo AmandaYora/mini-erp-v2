@@ -441,3 +441,23 @@ seperti sebelumnya (transfer ke 1010, tanpa pemilih).
    diganti); order tidak memilih rekening; salah pilih diperbaiki lewat **Koreksi pembayaran**.
 
 Pemetaan `bank` tetap menunjuk 1010 (sudah berjurnal, tidak bisa dipindah); pembayaran lama tanpa rekening tetap di 1010.
+
+## 6g. Menuntaskan order POS yang tertinggal tanpa surat jalan (`posfix`, 2026-12-28)
+
+Kapan dipakai: order POS berstatus `confirmed` tanpa surat jalan karena bug tahanan keranjang (diperbaiki `b914e4f`). Tiap
+order diputuskan **orang**, bukan alat: `ship` bila barang keluar dan order lunas (SJ dibuat bertanggal order lalu dikonfirmasi,
+order selesai); `cancel` bila penjualan diinput ulang (pembayaran dibatalkan beserta jurnal baliknya, lalu order). Semua lewat
+service aplikasi; tabel tidak diubah langsung. Satu baris ditolak = tidak ada yang ditulis. Aman diulang.
+
+Masukan JSON: `[{"orderNumber": "ORD-…", "action": "ship|cancel", "reason": "…"}]`. `--actor` = username aktif dengan akses
+cabang dan izin `delivery.create` (ship) atau `payment.archive` + `sales.archive` (cancel); namanya tercatat di dokumen dan audit.
+
+```bash
+docker exec -i minierp-app sh -c 'cat > /tmp/posfix.json' < posfix.json
+docker exec minierp-app ./posfix --file /tmp/posfix.json --branch-id 1 --actor <username>            # dry run
+sudo mysqldump --single-transaction minierp_db | gzip > backups/pre-posfix-$(date +%F-%H%M).sql.gz
+docker exec minierp-app ./posfix --file /tmp/posfix.json --branch-id 1 --actor <username> --commit
+```
+
+Sesudahnya: jalankan dry run sekali lagi (semua `sudah`) dan cek kartu stok barang terkait.
+
