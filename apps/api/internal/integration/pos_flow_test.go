@@ -133,6 +133,83 @@ func TestPosFlowResumeAndHoldConsumption(t *testing.T) {
 	}
 }
 
+// A cart that holds more than half of what is available still ships: the POS
+// sends the hold key without a location, and the server must not count that
+// very hold as stock taken by someone else (production 2026-12-25: on hand 35,
+// held 18, "kurang 1" -> paid orders left confirmed without a shipment).
+func TestPosDeliveryUsesItsOwnHold(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		qty  float64
+	}{{"more than half of the stock", 30}, {"the whole stock", 50}} {
+		t.Run(tc.name, func(t *testing.T) {
+			freshDB(t)
+			fx := newShop(t, ctx())
+			sales, deliv, stock := testMods.sales.Service(), testMods.delivery.Service(), testMods.stock.Service()
+			if _, err := stock.Hold(ctx(), 0, fx.branchID, fx.productID, fx.variantID, fx.locationID, tc.qty, "pos:own:1", 20); err != nil {
+				t.Fatalf("hold: %v", err)
+			}
+			o, _, err := sales.CreateOrderIdempotent(ctx(), 0, fx.branchID, posOrderInput(fx, "own", tc.qty))
+			if err != nil {
+				t.Fatalf("create: %v", err)
+			}
+			if _, err := sales.ConfirmOrder(ctx(), 0, fx.branchID, o.ID); err != nil {
+				t.Fatalf("confirm: %v", err)
+			}
+			dn, err := deliv.Create(ctx(), 0, fx.branchID, o.ID, "", "", deliveryapp.DocInput{ClientRef: "own"},
+				[]deliveryapp.LineInput{{ProductID: fx.productID, VariantID: fx.variantID, UOM: "pcs", Qty: tc.qty, ReservationKey: "pos:own:1"}})
+			if err != nil {
+				t.Fatalf("create delivery from the cart's own hold: %v", err)
+			}
+			if _, err := deliv.Confirm(ctx(), 0, fx.branchID, dn.ID, deliveryapp.ConfirmInput{
+				Settlement: &deliveryapp.Settlement{Mode: deliveryapp.SettlePayNow, Method: "cash", AmountTendered: orderTotal(t, o.ID)},
+			}); err != nil {
+				t.Fatalf("confirm delivery: %v", err)
+			}
+			if onHand, reserved := balanceAt(t, fx, fx.locationID); onHand != 50-tc.qty || reserved != 0 {
+				t.Fatalf("on_hand=%v reserved=%v; want %v and 0 (the hold is consumed, not left to its TTL)", onHand, reserved, 50-tc.qty)
+			}
+			if st, err := sales.StateByClientRef(ctx(), fx.branchID, "own"); err != nil || st.NextStep != salesapp.StepDone {
+				t.Fatalf("state = %+v, %v; want done", st, err)
+			}
+		})
+	}
+}
+
+// Only the cart's own live hold is exempt: stock held by another cart stays
+// taken, whatever key (none, unknown, released, too small) the line names.
+func TestPosDeliveryRespectsOtherHolds(t *testing.T) {
+	freshDB(t)
+	fx := newShop(t, ctx())
+	sales, deliv, stock := testMods.sales.Service(), testMods.delivery.Service(), testMods.stock.Service()
+	hold := func(qty float64, key string) {
+		t.Helper()
+		if _, err := stock.Hold(ctx(), 0, fx.branchID, fx.productID, fx.variantID, fx.locationID, qty, key, 20); err != nil {
+			t.Fatalf("hold %s: %v", key, err)
+		}
+	}
+	hold(5, "pos:gone:1")
+	if err := stock.Release(ctx(), 0, fx.branchID, "pos:gone:1"); err != nil {
+		t.Fatalf("release: %v", err)
+	}
+	hold(30, "pos:other:1")
+	hold(5, "pos:small:1")
+	o, _, err := sales.CreateOrderIdempotent(ctx(), 0, fx.branchID, posOrderInput(fx, "late", 30))
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	if _, err := sales.ConfirmOrder(ctx(), 0, fx.branchID, o.ID); err != nil {
+		t.Fatalf("confirm: %v", err)
+	}
+	for _, key := range []string{"", "pos:unknown:1", "pos:gone:1", "pos:small:1"} {
+		_, err := deliv.Create(ctx(), 0, fx.branchID, o.ID, "", "", deliveryapp.DocInput{},
+			[]deliveryapp.LineInput{{ProductID: fx.productID, VariantID: fx.variantID, UOM: "pcs", Qty: 30, ReservationKey: key}})
+		if err == nil || !strings.Contains(err.Error(), "Stok tidak mencukupi") {
+			t.Fatalf("key %q: err = %v; want insufficient stock", key, err)
+		}
+	}
+}
+
 // F2a-12 #4: the last units go to the first cashier; the second hold is refused.
 func TestPosTwoCashiersRaceForLastStock(t *testing.T) {
 	freshDB(t)

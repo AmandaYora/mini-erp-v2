@@ -179,6 +179,9 @@ func (f *fakeStock) HasMovements(_ context.Context, _ int64, _ string, _ int64) 
 	return false, nil
 }
 
+func (f *fakeStock) HeldLocation(_ context.Context, _, _, _ int64, _ string, _ float64) (int64, error) {
+	return 0, nil
+}
 func (f *fakeStock) CheckLocation(_ context.Context, _, _ int64) error { return nil }
 
 func (f *fakeStock) ListLocations(_ context.Context, _ int64, _ string) ([]*stockcontracts.Location, error) {

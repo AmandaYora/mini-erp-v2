@@ -1269,6 +1269,24 @@ func (s *Service) Allocate(ctx context.Context, branchID, productID, variantID i
 	return s.Suggest(ctx, branchID, productID, variantID, qty)
 }
 
+// HeldLocation implements the contract (see there): the same match Post applies
+// before it consumes a hold.
+func (s *Service) HeldLocation(ctx context.Context, branchID, productID, variantID int64, key string, qty float64) (int64, error) {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return 0, nil
+	}
+	r, err := s.repo.ReservationByKey(ctx, key)
+	if err != nil {
+		return 0, apperror.Internal(err)
+	}
+	if r == nil || r.Status != "active" || !r.HasLocation || r.BranchID != branchID ||
+		r.ProductID != productID || r.VariantID != variantID || r.Remaining < qty {
+		return 0, nil
+	}
+	return r.LocationID, nil
+}
+
 // mapLocationErr keeps typed errors and maps duplicate-key races to conflicts.
 func mapLocationErr(err error) error {
 	var ae *apperror.AppError

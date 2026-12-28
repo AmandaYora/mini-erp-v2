@@ -105,7 +105,7 @@ export function planHolds(
 }
 
 /** Item surat jalan dari tahanan: satu tahanan = satu baris tanpa locationId
- * (server mengalokasikan otomatis); beberapa lokasi = satu baris per lokasi
+ * (server memakai lokasi tahanan itu); beberapa lokasi = satu baris per lokasi
  * dengan locationId + key masing-masing. Tanpa tahanan = baris polos
  * (alokasi otomatis server tanpa konsumsi reservasi). */
 export function deliveryItemsFor(

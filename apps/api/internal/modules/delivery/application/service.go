@@ -443,6 +443,14 @@ func (s *Service) createLocked(ctx context.Context, actorID, branchID, soID int6
 			return nil, apperror.Conflict("Melebihi sisa SO (" + tag + "sisa " + strconv.FormatFloat(orderedBase[key]-taken, 'f', -1, 64) + ")")
 		}
 		used[key] += qtyBase
+		// A line that names its own hold ships from where that hold sits.
+		if !untracked[key] && line.LocationID == 0 && line.ReservationKey != "" {
+			held, err := s.stock.HeldLocation(ctx, branchID, line.ProductID, line.VariantID, line.ReservationKey, qtyBase)
+			if err != nil {
+				return nil, err
+			}
+			line.LocationID = held
+		}
 		// No location chosen on a stock line: allocate across the branch's
 		// positions (oldest location first), one item per location.
 		var allocated []stockcontracts.Suggestion

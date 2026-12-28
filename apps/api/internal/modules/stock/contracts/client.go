@@ -151,6 +151,11 @@ type StockClient interface {
 	// oldest location first, returning what could not be covered as shortfall.
 	// Damaged locations are never suggested.
 	Allocate(ctx context.Context, branchID, productID, variantID int64, qty float64) (lines []Suggestion, shortfall float64, err error)
+	// HeldLocation returns the location of the live hold named key when it
+	// covers qty (base units) of this product, 0 otherwise. A caller that ships
+	// from its own hold uses it instead of Allocate, which counts every hold,
+	// the caller's included, as stock already taken.
+	HeldLocation(ctx context.Context, branchID, productID, variantID int64, key string, qty float64) (int64, error)
 	// CheckLocation validates a posting target (exists, active, leaf, same
 	// branch) without writing. Callers pre-validate locations before
 	// recording documents so stock failures never strand a document row.
