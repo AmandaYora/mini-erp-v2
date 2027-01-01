@@ -1,0 +1,13 @@
+%% Alur pengguna ekspor Tutup Tahunan (analysis/006).
+flowchart TD
+  A[Keuangan > Tutup Tahunan] --> B[Pilih tahun dan cabang]
+  B --> C{Tahun sudah berakhir?}
+  C -- belum --> D[Keterangan: angka sementara sampai hari ini]
+  C -- sudah --> E[Unduh Excel]
+  D --> E
+  E --> F{Hasil}
+  F -- berhasil --> G[Buka lembar Ringkasan]
+  F -- galat --> H[Pesan dari server ditampilkan]
+  G --> I{Pemeriksaan semua Cocok?}
+  I -- ya --> J[Analisis beban, neraca, buku besar]
+  I -- perlu ditinjau --> K[Telusuri antrean posting / Integritas, lalu unduh ulang]

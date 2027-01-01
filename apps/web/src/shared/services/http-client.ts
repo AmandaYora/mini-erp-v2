@@ -191,6 +191,20 @@ export function setAuthExpiredHandler(fn: AuthExpiredHandler) {
   onAuthExpired = fn;
 }
 
+/**
+ * Unduhan memakai `responseType: "blob"`, jadi galat JSON dari server ikut datang sebagai Blob dan
+ * `message`-nya tidak terbaca. Buka kembali menjadi objek agar pesan server tetap sampai ke pengguna.
+ */
+async function unpackBlobError(error: AxiosError): Promise<void> {
+  const res = error.response;
+  if (!res || !(res.data instanceof Blob) || !res.data.type.includes("json")) return;
+  try {
+    res.data = JSON.parse(await res.data.text());
+  } catch {
+    // Bukan JSON yang sah: biarkan, toApiError memakai pesan umum.
+  }
+}
+
 httpClient.interceptors.response.use(
   (res) => {
     loadingBus.end();
@@ -204,6 +218,7 @@ httpClient.interceptors.response.use(
       loadingBus.end();
       return Promise.reject(error);
     }
+    await unpackBlobError(error);
     const original = error.config as (AxiosRequestConfig & { _retried?: boolean }) | undefined;
     const status = error.response?.status ?? 0;
     // Jangan refresh untuk endpoint auth sendiri: login/refresh gagal = kredensial

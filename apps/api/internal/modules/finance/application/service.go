@@ -10,6 +10,7 @@ import (
 
 	auditcontracts "mini-erp/internal/modules/audit/contracts"
 	branchcontracts "mini-erp/internal/modules/branch/contracts"
+	companycontracts "mini-erp/internal/modules/company/contracts"
 	deliverycontracts "mini-erp/internal/modules/delivery/contracts"
 	"mini-erp/internal/modules/finance/contracts"
 	"mini-erp/internal/modules/finance/infrastructure"
@@ -108,6 +109,8 @@ type Service struct {
 	purchOps purchasingcontracts.PurchasingOpsClient
 	// media stores the attachments of fiscal corrections (FN-07).
 	media mediacontracts.MediaClient
+	// company names the business on the annual close workbook.
+	company companycontracts.CompanyClient
 }
 
 // SetMedia injects the media client (composition-root privilege).

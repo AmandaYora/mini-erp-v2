@@ -32,8 +32,10 @@ export interface SheetData {
 /** Baca berkas xlsx (path dari unduhan Playwright atau Buffer) menjadi sheet -> baris. */
 export async function readXlsx(src: string | Buffer): Promise<SheetData[]> {
   const wb = new ExcelJS.Workbook();
-  if (typeof src === "string") await wb.xlsx.readFile(src);
-  else await wb.xlsx.load(src as any);
+  // exceljs gagal membuka lembar bergrafik; grafiknya tidak diperiksa di sini, hanya isi selnya.
+  const options = { ignoreNodes: ["drawing"] };
+  if (typeof src === "string") await wb.xlsx.readFile(src, options);
+  else await wb.xlsx.load(src as any, options);
   return wb.worksheets.map((ws) => {
     const rows: SheetData["rows"] = [];
     ws.eachRow({ includeEmpty: true }, (row) => {

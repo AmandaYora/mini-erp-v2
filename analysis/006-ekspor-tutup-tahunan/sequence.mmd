@@ -1,0 +1,17 @@
+%% Pembuatan berkas Tutup Tahunan (analysis/006).
+sequenceDiagram
+  participant W as Halaman Tutup Tahunan
+  participant H as finance handler
+  participant S as finance service
+  participant R as finance repository
+  W->>H: GET /finance/export/annual-close?year&branch
+  H->>H: izin, cakupan cabang, slot ekspor, batas tulis
+  H->>S: AnnualClose(tahun)
+  S->>R: saldo awal, mutasi per bulan, saldo akhir
+  S->>R: pihak, kartu stok per tanggal, beban terbesar
+  S->>S: susun laporan + pemeriksaan silang
+  S->>R: buku besar (baris demi baris)
+  R-->>S: baris jurnal
+  S->>S: tulis lembar secara streaming
+  S-->>H: berkas .xlsx
+  H-->>W: unduhan

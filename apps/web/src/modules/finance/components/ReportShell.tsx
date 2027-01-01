@@ -15,6 +15,7 @@ const REPORT_TABS: (NavTabItem & { perm: string })[] = [
   { to: ROUTE_PATHS.inventoryValue, label: "Persediaan", perm: "finance.report.view" },
   { to: ROUTE_PATHS.margin, label: "Marjin", perm: "finance.report.view" },
   { to: ROUTE_PATHS.receivablesPayables, label: "Piutang & Hutang", perm: "finance.report.view" },
+  { to: ROUTE_PATHS.annualClose, label: "Tutup Tahunan", perm: "finance.report.view" },
 ];
 
 /**

@@ -7,5 +7,6 @@ import "mini-erp/internal/shared/wiring"
 func (s *Service) Verify() error {
 	return wiring.Check("finance",
 		wiring.Dep{Name: "salesOps", Set: s.salesOps != nil},
-		wiring.Dep{Name: "purchOps", Set: s.purchOps != nil})
+		wiring.Dep{Name: "purchOps", Set: s.purchOps != nil},
+		wiring.Dep{Name: "company", Set: s.company != nil})
 }

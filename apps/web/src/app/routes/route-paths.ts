@@ -42,6 +42,7 @@ export const ROUTE_PATHS = {
   margin: "/finance/reports/margin",
   receivablesPayables: "/finance/reports/receivables-payables",
   cashReport: "/finance/reports/cash",
+  annualClose: "/finance/reports/annual-close",
   financeJournalNew: "/finance/journals/new",
   financeExpenses: "/finance/expenses",
   financeAccounts: "/finance/accounts",

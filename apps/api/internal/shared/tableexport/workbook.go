@@ -99,6 +99,17 @@ func (w *Workbook) Finish(name string) (*File, error) {
 	}, nil
 }
 
+// FromExcelize wraps a finished excelize workbook as a downloadable file, for
+// callers that need styles and charts Workbook does not offer.
+func FromExcelize(name string, f *excelize.File) *File {
+	return &File{
+		Name:        name,
+		ContentType: XLSXContentType,
+		write:       func(out io.Writer) error { return f.Write(out) },
+		closer:      func() { _ = f.Close() },
+	}
+}
+
 // Abort releases a workbook that will not be finished (an error mid-walk).
 func (w *Workbook) Abort() {
 	if !w.done {

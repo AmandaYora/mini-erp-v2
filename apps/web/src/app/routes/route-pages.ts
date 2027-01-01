@@ -81,6 +81,7 @@ export const MODULE_PAGES: Record<string, React.LazyExoticComponent<React.Compon
   "/finance/reports/margin": lazy(() => import("@/modules/finance/pages/reports/MarginPage")),
   "/finance/reports/receivables-payables": lazy(() => import("@/modules/finance/pages/reports/ReceivablesPayablesPage")),
   "/finance/reports/cash": lazy(() => import("@/modules/finance/pages/reports/CashPage")),
+  "/finance/reports/annual-close": lazy(() => import("@/modules/finance/pages/reports/AnnualClosePage")),
   "/finance/journals/new": lazy(() => import("@/modules/finance/pages/JournalFormPage")),
   "/finance/general-ledger": lazy(() => import("@/modules/finance/pages/GeneralLedgerPage")),
   "/finance/reports/tax-detail": lazy(() => import("@/modules/finance/pages/TaxDetailPage")),

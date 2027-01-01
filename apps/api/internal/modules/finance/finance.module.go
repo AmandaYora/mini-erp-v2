@@ -7,6 +7,7 @@ import (
 	auditcontracts "mini-erp/internal/modules/audit/contracts"
 	authcontracts "mini-erp/internal/modules/auth/contracts"
 	branchcontracts "mini-erp/internal/modules/branch/contracts"
+	companycontracts "mini-erp/internal/modules/company/contracts"
 	deliverycontracts "mini-erp/internal/modules/delivery/contracts"
 	"mini-erp/internal/modules/finance/application"
 	"mini-erp/internal/modules/finance/contracts"
@@ -51,6 +52,7 @@ func NewModule(
 	purchOps purchasingcontracts.PurchasingOpsClient,
 	branchAccess presentation.BranchAccessFunc,
 	media mediacontracts.MediaClient,
+	company companycontracts.CompanyClient,
 ) *Module {
 	svc := application.NewService(infrastructure.NewRepository(db),
 		branches, products, parties, purchasing, sales, salesReturns, purchaseReturns,
@@ -60,6 +62,8 @@ func NewModule(
 	svc.SetOps(salesOps, purchOps)
 	// Supporting scans of fiscal corrections (FN-07).
 	svc.SetMedia(media)
+	// The annual close workbook names the business it is about.
+	svc.SetCompany(company)
 	handler := presentation.NewHandler(svc)
 	handler.SetBranchAccess(branchAccess)
 	return &Module{svc: svc, handler: handler}

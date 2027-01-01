@@ -294,47 +294,18 @@ type LedgerAllRow struct {
 // ErrLedgerTooLarge means the range holds more legs than the caller allowed.
 var ErrLedgerTooLarge = errors.New("buku besar melebihi batas baris")
 
-// LedgerLinesAll lists every commercial leg in the window ordered by account,
-// date, entry, line. max bounds the result: more rows than that is
-// ErrLedgerTooLarge, never a silent truncation.
+// LedgerLinesAll collects EachLedgerLine into memory. max bounds the result:
+// more rows than that is ErrLedgerTooLarge, never a silent truncation.
 func (r *Repository) LedgerLinesAll(ctx context.Context, branchID int64, from, to string, max int) ([]LedgerAllRow, error) {
-	ids := branches(ctx, branchID)
-	conds := "e.branch_id IN (" + strings.Repeat("?,", len(ids)-1) + "?)" + commercialOnly
-	args := make([]any, 0, len(ids)+3)
-	for _, id := range ids {
-		args = append(args, id)
-	}
-	if from != "" {
-		conds += " AND e.entry_date >= ?"
-		args = append(args, from)
-	}
-	if to != "" {
-		conds += " AND e.entry_date <= ?"
-		args = append(args, to)
-	}
-	args = append(args, max+1)
-	rows, err := r.db.QueryContext(ctx,
-		`SELECT e.branch_id, l.account_id, e.id, e.number, DATE_FORMAT(e.entry_date, '%Y-%m-%d'), e.memo, l.debit, l.credit,
-			COALESCE(l.party_id, 0), COALESCE(l.product_id, 0), COALESCE(l.variant_id, 0), COALESCE(l.description, '')
-		 FROM finance_journal_lines l JOIN finance_journal_entries e ON e.id = l.entry_id
-		 WHERE `+conds+` ORDER BY l.account_id, e.entry_date, e.id, l.id LIMIT ?`, args...)
+	var out []LedgerAllRow
+	err := r.EachLedgerLine(ctx, branchID, from, to, max, func(l LedgerAllRow) error {
+		out = append(out, l)
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	var out []LedgerAllRow
-	for rows.Next() {
-		var l LedgerAllRow
-		if err := rows.Scan(&l.BranchID, &l.AccountID, &l.EntryID, &l.Number, &l.Date, &l.Memo, &l.Debit, &l.Credit,
-			&l.PartyID, &l.ProductID, &l.VariantID, &l.Description); err != nil {
-			return nil, err
-		}
-		out = append(out, l)
-		if len(out) > max {
-			return nil, ErrLedgerTooLarge
-		}
-	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // TaxAdjustmentCountsByClass counts the live correction journals (mirrors of

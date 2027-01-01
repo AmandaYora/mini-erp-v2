@@ -4,13 +4,16 @@ import (
 	"fmt"
 	authcontracts "mini-erp/internal/modules/auth/contracts"
 	"net/http"
+	"strconv"
 	"strings"
+	"sync"
 
 	"mini-erp/internal/modules/finance/application"
 	mediacontracts "mini-erp/internal/modules/media/contracts"
 	"mini-erp/internal/shared/apperror"
 	"mini-erp/internal/shared/httpx"
 	"mini-erp/internal/shared/response"
+	"mini-erp/internal/shared/tableexport"
 )
 
 // Closing, opening, queue, and worksheet handlers (G/H-revisi): derived
@@ -525,4 +528,43 @@ func (h *Handler) TaxPackage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(raw)
+}
+
+// annualSlot lets one annual workbook be built at a time. A full year spills a
+// few hundred MB to /tmp, which is RAM in the production container
+// (docker-compose.prod.yml: tmpfs, 768 MB for the whole app).
+var annualSlot sync.Mutex
+
+// AnnualClose handles GET /api/v1/finance/export/annual-close?year=&branch=:
+// one calendar year of the books as a styled .xlsx (analysis/006). branch=all
+// or another branch needs finance.report.all_branches, like the tax package.
+func (h *Handler) AnnualClose(w http.ResponseWriter, r *http.Request) {
+	year, convErr := strconv.Atoi(strings.TrimSpace(r.URL.Query().Get("year")))
+	if convErr != nil {
+		response.Fail(w, apperror.Validation("", []apperror.FieldError{{Field: "year", Message: "wajib diisi dengan tahun"}}))
+		return
+	}
+	ctx, scopeErr := h.branchScope(r)
+	if scopeErr != nil {
+		response.Fail(w, scopeErr)
+		return
+	}
+	if !annualSlot.TryLock() {
+		response.Fail(w, apperror.Conflict("Berkas Tutup Tahunan lain sedang dibuat; coba lagi sebentar"))
+		return
+	}
+	defer annualSlot.Unlock()
+	release, err := tableexport.Acquire(ctx)
+	if err != nil {
+		response.FailErr(w, err)
+		return
+	}
+	defer release()
+	tableexport.ExtendWriteDeadline(w)
+	file, err := h.svc.AnnualClose(ctx, authcontracts.BranchID(r), year)
+	if err != nil {
+		response.FailErr(w, err)
+		return
+	}
+	tableexport.Stream(w, file)
 }

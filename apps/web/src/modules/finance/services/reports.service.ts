@@ -58,6 +58,21 @@ function fileNameFrom(header: unknown): string | null {
   return m ? m[1] : null;
 }
 
+/** Simpan respons blob .xlsx; nama dari server, `fallback` hanya bila header hilang. */
+function saveWorkbook(res: { data: BlobPart; headers: Record<string, unknown> }, fallback: string): void {
+  const blob = new Blob([res.data], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileNameFrom(res.headers["content-disposition"]) ?? fallback;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 /** ?branch= — kosong = cabang sesi; "all" atau id butuh finance.report.all_branches. */
 function branchParam(branch?: string): string | undefined {
   return branch && branch !== "" ? branch : undefined;
@@ -239,18 +254,7 @@ export const financeReportsService = {
       params: { year, month, variant, branch: branchParam(branch) },
       responseType: "blob",
     });
-    const blob = new Blob([res.data], {
-      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = fileNameFrom(res.headers["content-disposition"])
-      ?? `paket-pajak-${year}-${String(month).padStart(2, "0")}.xlsx`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    saveWorkbook(res, `paket-pajak-${year}-${String(month).padStart(2, "0")}.xlsx`);
   },
 
   /** Paket pajak untuk rentang tanggal bebas (FN-04); varian "capped" harus dalam satu tahun pajak. */
@@ -264,17 +268,20 @@ export const financeReportsService = {
       params: { from, to, variant, branch: branchParam(branch) },
       responseType: "blob",
     });
-    const blob = new Blob([res.data], {
-      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    saveWorkbook(res, `paket-pajak-${from}_${to}.xlsx`);
+  },
+
+  /**
+   * Unduh berkas Tutup Tahunan (.xlsx, 8 lembar). Setahun penuh bisa ratusan ribu baris jurnal,
+   * jadi batas waktunya mengikuti batas tulis ekspor di server (120 dtk), bukan batas umum 30 dtk.
+   */
+  downloadAnnualClose: async (year: number, branch?: string): Promise<void> => {
+    const res = await httpClient.get("/api/v1/finance/export/annual-close", {
+      params: { year, branch: branchParam(branch) },
+      responseType: "blob",
+      timeout: 130_000,
     });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = fileNameFrom(res.headers["content-disposition"]) ?? `paket-pajak-${from}_${to}.xlsx`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    saveWorkbook(res, `tutup-tahunan-${year}.xlsx`);
   },
 
   /** Daftar akun untuk SearchSelect buku besar (dipilih berdasarkan kode). */

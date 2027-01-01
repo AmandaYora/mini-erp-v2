@@ -31,3 +31,9 @@ export function monthYearLabel(year: number, month: number): string {
   const name = MONTH_NAMES[month - 1] ?? String(month);
   return `${name} ${year}`;
 }
+
+/** Tahun yang ditutup: Januari–Maret orang masih menutup tahun lalu, sesudahnya tahun berjalan. */
+export function defaultClosingYear(today: string = todayWIB()): number {
+  const { year, month } = defaultYearMonth(today);
+  return month <= 3 ? year - 1 : year;
+}

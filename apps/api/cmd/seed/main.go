@@ -73,7 +73,7 @@ func main() {
 	userMod := user.NewModule(db, auditMod.Audit(), nil, nil)
 	branchMod := branch.NewModule(db, userMod.Users(), auditMod.Audit(), nil)
 	companyMod := company.NewModule(db, auditMod.Audit())
-	financeMod := finance.NewModule(db, branchMod.Branches(), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, auditMod.Audit(), nil, nil, nil, nil)
+	financeMod := finance.NewModule(db, branchMod.Branches(), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, auditMod.Audit(), nil, nil, nil, nil, nil)
 
 	sc := &seedCtx{
 		ctx:         context.Background(),

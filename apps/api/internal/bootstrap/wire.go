@@ -147,7 +147,7 @@ func Wire(db *sql.DB, o Options) (*Modules, error) {
 		m.SalesReturn.SalesReturns(), m.PurchaseReturn.PurchaseReturns(),
 		m.GoodsReceipt.GoodsReceipts(), m.Delivery.Deliveries(),
 		m.Payment.Payments(), m.Stock.Stock(), m.Audit.Audit(),
-		m.Sales.Service(), m.Purchasing.Service(), branchAccess(m.User), m.Media.Media())
+		m.Sales.Service(), m.Purchasing.Service(), branchAccess(m.User), m.Media.Media(), m.Company.Company())
 	m.Stock.Service().SetFinanceGate(m.Finance.Finance())
 	// The order export summary shows the books' margin (SL-04); finance depends on
 	// sales, so sales only learns the source here.

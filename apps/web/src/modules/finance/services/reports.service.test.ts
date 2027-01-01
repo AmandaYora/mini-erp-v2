@@ -29,3 +29,21 @@ describe("paket pajak lintas cabang", () => {
     expect(get.mock.calls[0][1].params).toMatchObject({ from: "2026-10-01", to: "2026-10-31", variant: "capped", branch: "7" });
   });
 });
+
+describe("tutup tahunan", () => {
+  it("meneruskan tahun dan cabang, memakai nama berkas dari server", async () => {
+    get.mockResolvedValue({
+      data: new Blob(["x"]),
+      headers: { "content-disposition": 'attachment; filename="tutup-tahunan-2026-sementara.xlsx"' },
+    });
+    const names: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download);
+    });
+    await financeReportsService.downloadAnnualClose(2026, "all");
+    expect(get.mock.calls[0][0]).toBe("/api/v1/finance/export/annual-close");
+    expect(get.mock.calls[0][1].params).toEqual({ year: 2026, branch: "all" });
+    expect(names).toEqual(["tutup-tahunan-2026-sementara.xlsx"]);
+    click.mockRestore();
+  });
+});
