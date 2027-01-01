@@ -26,15 +26,16 @@ interface PartyView {
 function PartyTable({ rows, loading, emptyTitle }: { rows: PartyBalance[]; loading: boolean; emptyTitle: string }) {
   return (
     <DataTable<PartyBalance>
+      minWidth="20rem"
       rows={rows}
       rowKey={(r) => String(r.partyId)}
       loading={loading}
       emptyTitle={emptyTitle}
       emptyDescription="Saldo terbuka muncul setelah dokumen diposting ke jurnal."
       columns={[
-        { header: "Kode", render: (r) => r.partyCode || "-" },
+        { header: "Kode", nowrap: true, render: (r) => r.partyCode || "-" },
         { header: "Nama", render: (r) => r.partyName || `#${r.partyId}` },
-        { header: "Saldo", align: "right", render: (r) => <Money accounting value={r.balance} className="font-medium" /> },
+        { header: "Saldo", align: "right", nowrap: true, render: (r) => <Money accounting value={r.balance} className="font-medium" /> },
       ]}
     />
   );
@@ -48,9 +49,9 @@ function AgingTable({ docs, loading, emptyTitle }: { docs: AgingDoc[]; loading: 
       loading={loading}
       emptyTitle={emptyTitle}
       columns={[
-        { header: "Nomor", render: (r) => <DocNumber value={r.number} /> },
+        { header: "Nomor", nowrap: true, render: (r) => <DocNumber value={r.number} /> },
         { header: "Pihak", render: (r) => r.partyName || `#${r.partyId}` },
-        { header: "Tanggal", render: (r) => formatDate(r.orderDate.slice(0, 10)) },
+        { header: "Tanggal", nowrap: true, render: (r) => formatDate(r.orderDate.slice(0, 10)) },
         {
           header: "Tempo",
           render: (r) => (

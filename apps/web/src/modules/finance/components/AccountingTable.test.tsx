@@ -40,6 +40,27 @@ describe("AccountingTable", () => {
     expect(within(table).getByText("–")).toBeInTheDocument();
   });
 
+  it("lebar tabel dihitung dari kolomnya, sehingga kolom nama tidak pernah menyusut ke nol", () => {
+    render(
+      <AccountingTable<Row>
+        caption="Kas"
+        columns={[
+          { id: "code", header: "Kode", width: "7rem", narrow: "hide", render: () => "1000" },
+          { id: "label", header: "Akun", minWidth: "9rem", narrow: "pin", render: (r) => r.label },
+          { id: "amount", header: "Jumlah", width: "10rem", align: "right", render: (r) => r.amount },
+        ]}
+        rowKey={(r) => r.label}
+        rows={[{ label: "Kas Tunai", amount: 1000, kind: "line" }]}
+      />,
+    );
+    const style = screen.getByRole("table", { name: "Kas" }).style;
+    expect(style.getPropertyValue("--cols")).toBe("7rem minmax(9rem,1fr) 10rem");
+    expect(style.getPropertyValue("--min")).toBe("calc(7rem + 9rem + 10rem)");
+    // Wadah sempit: kolom Kode dilepas, sisanya tetap punya lebar.
+    expect(style.getPropertyValue("--cols-narrow")).toBe("minmax(9rem,1fr) 10rem");
+    expect(style.getPropertyValue("--min-narrow")).toBe("calc(9rem + 10rem)");
+  });
+
   it("baris golongan hanya merender sel pertama", () => {
     render(
       <AccountingTable<Row>

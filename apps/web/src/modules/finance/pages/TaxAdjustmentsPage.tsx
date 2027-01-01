@@ -196,13 +196,14 @@ export default function TaxAdjustmentsPage() {
           columns={[
             {
               header: "Nomor",
+              nowrap: true,
               render: (r) => (
                 <Link to={`${ROUTE_PATHS.financeJournals}/${r.id}`} className="font-medium text-primary hover:underline">
                   <DocNumber value={r.number} />
                 </Link>
               ),
             },
-            { header: "Tanggal", render: (r) => formatDate(r.date.slice(0, 10)) },
+            { header: "Tanggal", nowrap: true, render: (r) => formatDate(r.date.slice(0, 10)) },
             { header: "Memo", render: (r) => r.memo || "-" },
             {
               header: "Jenis",

@@ -104,10 +104,10 @@ export default function AnnualClosePage() {
             <ul className="divide-y divide-border">
               {preparations.map((p) => (
                 <li key={p.to} className="px-5 py-3">
-                  <Link to={p.to} className="text-sm font-medium text-primary hover:underline">
+                  <Link to={p.to} className="inline-block py-1 text-sm font-medium text-primary hover:underline">
                     {p.label}
                   </Link>
-                  <p className="mt-0.5 text-sm text-muted-foreground">{p.about}</p>
+                  <p className="text-sm text-muted-foreground">{p.about}</p>
                 </li>
               ))}
             </ul>

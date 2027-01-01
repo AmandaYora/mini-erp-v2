@@ -5,7 +5,7 @@ import { formatDate, todayWIB } from "@/shared/lib/format";
 import { useAsyncData } from "@/shared/hooks/use-async-data";
 import { financeReportsService } from "@/modules/finance/services/reports.service";
 import { useDraftFilters } from "@/modules/finance/hooks/use-draft-filters";
-import { AccountingTable } from "@/modules/finance/components/AccountingTable";
+import { AccountingTable, StackedName } from "@/modules/finance/components/AccountingTable";
 import type { AccountingColumn, AccountingRowKind } from "@/modules/finance/components/AccountingTable";
 import { BranchScopeSelect } from "@/modules/finance/components/BranchScopeSelect";
 import { ReportShell } from "@/modules/finance/components/ReportShell";
@@ -53,13 +53,19 @@ export default function BalanceSheetPage() {
   const rows = report ? buildRows(report) : [];
 
   const columns: AccountingColumn<BSRow>[] = [
-    { id: "code", header: "Kode", width: "7rem", render: (r) => (r.kind === "group" ? <span>{r.label}</span> : r.code || "") },
-    { id: "label", header: "Akun", render: (r) => r.label },
+    { id: "code", header: "Kode", width: "7rem", narrow: "hide", render: (r) => (r.kind === "group" ? <span>{r.label}</span> : r.code || "") },
+    {
+      id: "label",
+      header: "Akun",
+      minWidth: "10rem",
+      narrow: "pin",
+      render: (r) => <StackedName name={r.label} detail={r.code} />,
+    },
     {
       id: "amount",
       header: "Saldo",
       align: "right",
-      width: "13rem",
+      width: "12rem",
       render: (r) => (r.amount === null ? "" : <Money accounting value={r.amount} />),
     },
   ];

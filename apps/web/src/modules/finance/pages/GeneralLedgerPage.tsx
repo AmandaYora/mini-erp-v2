@@ -26,7 +26,6 @@ export default function GeneralLedgerPage() {
     to: todayWIB(),
     branch: "",
   });
-  const [committed, setCommitted] = useState(false);
   const [page, setPage] = useState(1);
 
   const { data: accounts } = useAsyncData(() => financeReportsService.accounts().then((a) => a ?? ([] as Account[])), []);
@@ -34,7 +33,6 @@ export default function GeneralLedgerPage() {
   // Tanpa akun terpilih = ikhtisar semua akun (FN-08); dengan akun = mutasi akun itu.
   const overviewMode = applied.account === null || applied.account === "";
   const { data, loading, error, reload } = useAsyncData(() => {
-    if (!committed) return Promise.resolve(null);
     if (overviewMode) {
       return financeReportsService.generalLedgerOverview(applied.from, applied.to, page, OVERVIEW_LIMIT, applied.branch).then((res) => ({
         mode: "overview" as string,
@@ -55,7 +53,7 @@ export default function GeneralLedgerPage() {
         totalDebit: 0,
         totalCredit: 0,
       }));
-  }, [applied, version, page, committed]);
+  }, [applied, version, page]);
   const lines = data?.lines ?? [];
   const accountRows = data?.accounts ?? [];
   const total = data?.total ?? 0;
@@ -63,7 +61,6 @@ export default function GeneralLedgerPage() {
 
   function submit() {
     setPage(1);
-    setCommitted(true);
     apply();
   }
 
@@ -95,7 +92,7 @@ export default function GeneralLedgerPage() {
           />
         }
       >
-        <FormField label="Akun" helperText="Kosongkan untuk semua akun">
+        <FormField label="Akun">
           <SearchSelect
             options={(accounts ?? []).map((a) => ({ value: a.code, label: `${a.code} — ${a.name}` }))}
             value={draft.account}
@@ -108,7 +105,7 @@ export default function GeneralLedgerPage() {
         <BranchScopeSelect value={draft.branch} onChange={(branch) => patch({ branch })} />
       </ReportToolbar>
 
-      {loaded && overviewMode && (
+      {overviewMode && (
         <SectionCard flush title="Semua akun" description={`${formatDate(applied.from)} – ${formatDate(applied.to)}. Saldo menurut sisi normal akun.`}>
           <DataTable<LedgerAccountRow>
             caption="Buku besar semua akun"
@@ -129,17 +126,19 @@ export default function GeneralLedgerPage() {
             ]}
           />
           {total > 0 && <Pagination page={page} limit={OVERVIEW_LIMIT} total={total} onPageChange={setPage} />}
-          <p className="px-4 py-3 text-sm text-muted-foreground">
-            Total mutasi: debit <Money value={data?.totalDebit ?? 0} className="font-medium text-foreground" /> · kredit{" "}
-            <Money value={data?.totalCredit ?? 0} className="font-medium text-foreground" />
-          </p>
+          {loaded && (
+            <p className="px-4 py-3 text-sm text-muted-foreground">
+              Total mutasi: debit <Money value={data?.totalDebit ?? 0} className="font-medium text-foreground" /> · kredit{" "}
+              <Money value={data?.totalCredit ?? 0} className="font-medium text-foreground" />
+            </p>
+          )}
         </SectionCard>
       )}
 
       {!overviewMode && <SectionCard
         flush
         title={accountLabel ? `${accountLabel.code} — ${accountLabel.name}` : "Mutasi akun"}
-        description={loaded ? `${formatDate(applied.from)} – ${formatDate(applied.to)}` : "Pilih akun lalu tekan Tampilkan."}
+        description={loaded ? `${formatDate(applied.from)} – ${formatDate(applied.to)}` : undefined}
       >
         <DataTable<LedgerLine>
           caption="Mutasi akun buku besar"
@@ -148,12 +147,13 @@ export default function GeneralLedgerPage() {
           loading={loading}
           error={error}
           onRetry={reload}
-          emptyTitle={loaded ? "Belum ada mutasi" : "Belum ada data"}
-          emptyDescription={loaded ? "Tidak ada jurnal untuk akun ini pada rentang tersebut." : "Pilih akun dan rentang tanggal terlebih dahulu."}
+          emptyTitle="Belum ada mutasi"
+          emptyDescription="Tidak ada jurnal untuk akun ini pada rentang tersebut."
           columns={[
-            { header: "Tanggal", render: (r) => (r.date ? formatDate(r.date) : "") },
+            { header: "Tanggal", nowrap: true, render: (r) => (r.date ? formatDate(r.date) : "") },
             {
               header: "Nomor",
+              nowrap: true,
               render: (r) =>
                 r.number ? (
                   r.entryId ? (

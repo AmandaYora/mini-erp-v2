@@ -201,13 +201,14 @@ export default function ExpensesPage() {
           columns={[
             {
               header: "Nomor",
+              nowrap: true,
               render: (r) => (
                 <Link to={`${ROUTE_PATHS.financeExpenses}/${r.id}`} className="font-medium text-primary hover:underline">
                   <DocNumber value={r.number} />
                 </Link>
               ),
             },
-            { header: "Tanggal", render: (r) => formatDate(r.date) },
+            { header: "Tanggal", nowrap: true, render: (r) => formatDate(r.date) },
             { header: "Akun beban", render: (r) => accountName(r.expenseAccountId) },
             { header: "Pihak", render: (r) => r.partyName || "-" },
             { header: "Dibayar dari", render: (r) => accountName(r.payAccountId) },

@@ -280,7 +280,7 @@ export default function InventoryRevaluationPage() {
               emptyTitle="Belum ada revaluasi"
               emptyDescription="Revaluasi yang dibukukan akan tercatat di sini bersama jurnal dan alasannya."
               columns={[
-                { header: "Tanggal", render: (r) => formatDate(r.date) },
+                { header: "Tanggal", nowrap: true, render: (r) => formatDate(r.date) },
                 {
                   header: "Produk",
                   render: (r) =>

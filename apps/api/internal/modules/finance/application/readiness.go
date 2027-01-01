@@ -176,27 +176,28 @@ func (s *Service) Readiness(ctx context.Context, branchID int64, year, month int
 	switch {
 	case !recon.Consistent:
 		reconStatus = CheckFailed
-		reconDetail = fmt.Sprintf("akun Persediaan buku %d berbeda %d dari nilai ledger biaya %d; "+
-			"setelah dokumen belum dijurnal (%d) dan diabaikan (%d) masih tersisa selisih tak terjelaskan %d",
-			recon.Book, recon.Diff, recon.Ledger, recon.PendingValue, recon.IgnoredValue, recon.Unexplained)
+		reconDetail = fmt.Sprintf("akun Persediaan buku %s berbeda %s dari nilai ledger biaya %s; "+
+			"setelah dokumen belum dijurnal (%s) dan diabaikan (%s) masih tersisa selisih tak terjelaskan %s",
+			rupiah(recon.Book), rupiah(recon.Diff), rupiah(recon.Ledger),
+			rupiah(recon.PendingValue), rupiah(recon.IgnoredValue), rupiah(recon.Unexplained))
 	case recon.Diff != 0 && (recon.PendingValue != 0 || recon.IgnoredValue != 0):
 		reconStatus = CheckWarning
-		reconDetail = fmt.Sprintf("selisih buku−ledger %d dijelaskan oleh dokumen belum dijurnal (%d) dan dokumen diabaikan (%d)",
-			recon.Diff, recon.PendingValue, recon.IgnoredValue)
+		reconDetail = fmt.Sprintf("selisih buku−ledger %s dijelaskan oleh dokumen belum dijurnal (%s) dan dokumen diabaikan (%s)",
+			rupiah(recon.Diff), rupiah(recon.PendingValue), rupiah(recon.IgnoredValue))
 	}
 	add("inventory_recon", "Persediaan buku = ledger biaya", reconStatus, reconDetail, absInt64(recon.Unexplained))
 	if recon.OpeningUnposted != 0 {
 		add("opening_unposted", "Stok awal belum dijurnal", CheckWarning,
-			fmt.Sprintf("stok awal senilai %d belum dijurnal: saldo awal keuangan belum diposting", recon.OpeningUnposted), 1)
+			fmt.Sprintf("stok awal senilai %s belum dijurnal: saldo awal keuangan belum diposting", rupiah(recon.OpeningUnposted)), 1)
 	}
 	if recon.TransferNet != 0 {
 		add("transfer_value", "Nilai transfer antar-cabang", CheckWarning,
-			fmt.Sprintf("transfer antar-cabang menggeser nilai persediaan ledger %d tanpa jurnal (dikeluarkan dari rekonsiliasi)", recon.TransferNet), 1)
+			fmt.Sprintf("transfer antar-cabang menggeser nilai persediaan ledger %s tanpa jurnal (dikeluarkan dari rekonsiliasi)", rupiah(recon.TransferNet)), 1)
 	}
 	if recon.EmptyValued > 0 {
 		add("empty_valued", "Posisi stok kosong masih bernilai", CheckWarning,
-			fmt.Sprintf("%d posisi stok kosong masih bernilai %d di ledger biaya (sisa harga pembatalan); "+
-				"buku memuat nilai yang sama, jadi bukan selisih — telaah bila nilainya material", recon.EmptyValued, recon.EmptyValue),
+			fmt.Sprintf("%d posisi stok kosong masih bernilai %s di ledger biaya (sisa harga pembatalan); "+
+				"buku memuat nilai yang sama, jadi bukan selisih — telaah bila nilainya material", recon.EmptyValued, rupiah(recon.EmptyValue)),
 			int64(recon.EmptyValued))
 	}
 	if recon.MissingCost > 0 {

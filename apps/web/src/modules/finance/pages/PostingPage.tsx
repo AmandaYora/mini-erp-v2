@@ -297,7 +297,7 @@ export default function PostingPage() {
                     </span>
                   ),
                 },
-                { header: "Tanggal", render: (r) => (r.date ? formatDate(r.date.slice(0, 10)) : "-") },
+                { header: "Tanggal", nowrap: true, render: (r) => (r.date ? formatDate(r.date.slice(0, 10)) : "-") },
                 {
                   header: "Pihak",
                   render: (r) => (
@@ -367,7 +367,7 @@ export default function PostingPage() {
                       </span>
                     ),
                   },
-                  { header: "Tanggal", render: (r) => (r.date ? formatDate(r.date.slice(0, 10)) : "-") },
+                  { header: "Tanggal", nowrap: true, render: (r) => (r.date ? formatDate(r.date.slice(0, 10)) : "-") },
                   {
                     header: "",
                     align: "right",
@@ -401,7 +401,7 @@ export default function PostingPage() {
                       </span>
                     ),
                   },
-                  { header: "Tanggal", render: (r) => (r.date ? formatDate(r.date.slice(0, 10)) : "-") },
+                  { header: "Tanggal", nowrap: true, render: (r) => (r.date ? formatDate(r.date.slice(0, 10)) : "-") },
                   { header: "Alasan", render: (r) => r.ignoreReason || "-" },
                   {
                     header: "",

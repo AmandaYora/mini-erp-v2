@@ -122,7 +122,7 @@ export default function IntegrityPage() {
               emptyTitle="Tidak ada selisih"
               emptyDescription="Rollup harian cocok dengan seluruh baris jurnal."
               columns={[
-                { header: "Tanggal", render: (r) => formatDate(r.date) },
+                { header: "Tanggal", nowrap: true, render: (r) => formatDate(r.date) },
                 { header: "Akun", render: (r) => `#${r.accountId}` },
                 { header: "Cakupan", render: (r) => <Badge tone="neutral">{r.scope === 0 ? "Komersial" : "Fiskal"}</Badge> },
                 {

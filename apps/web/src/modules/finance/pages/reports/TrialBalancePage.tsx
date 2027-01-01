@@ -6,7 +6,7 @@ import { useAsyncData } from "@/shared/hooks/use-async-data";
 import { financeReportsService } from "@/modules/finance/services/reports.service";
 import { useDraftFilters } from "@/modules/finance/hooks/use-draft-filters";
 import { defaultYearMonth } from "@/modules/finance/lib/report-periods";
-import { AccountingTable } from "@/modules/finance/components/AccountingTable";
+import { AccountingTable, StackedName } from "@/modules/finance/components/AccountingTable";
 import type { AccountingColumn } from "@/modules/finance/components/AccountingTable";
 import { BranchScopeSelect } from "@/modules/finance/components/BranchScopeSelect";
 import { ReportShell } from "@/modules/finance/components/ReportShell";
@@ -47,11 +47,17 @@ export default function TrialBalancePage() {
     : rows;
 
   const columns: AccountingColumn<Line>[] = [
-    { id: "code", header: "Kode", width: "7rem", render: (r) => (r.total ? "" : r.code) },
-    { id: "name", header: "Akun", render: (r) => r.name },
-    { id: "type", header: "Tipe", width: "9rem", render: (r) => (r.total ? "" : <Badge tone="neutral">{accountTypeLabel(r.type)}</Badge>) },
-    { id: "debit", header: "Debit", align: "right", width: "11rem", render: (r) => <Money accounting value={r.debit} /> },
-    { id: "credit", header: "Kredit", align: "right", width: "11rem", render: (r) => <Money accounting value={r.credit} /> },
+    { id: "code", header: "Kode", width: "7rem", narrow: "hide", render: (r) => (r.total ? "" : r.code) },
+    {
+      id: "name",
+      header: "Akun",
+      minWidth: "9rem",
+      narrow: "pin",
+      render: (r) => <StackedName name={r.name} detail={r.total ? undefined : `${r.code}, ${accountTypeLabel(r.type)}`} />,
+    },
+    { id: "type", header: "Tipe", width: "9rem", narrow: "hide", render: (r) => (r.total ? "" : <Badge tone="neutral">{accountTypeLabel(r.type)}</Badge>) },
+    { id: "debit", header: "Debit", align: "right", width: "10rem", render: (r) => <Money accounting value={r.debit} /> },
+    { id: "credit", header: "Kredit", align: "right", width: "10rem", render: (r) => <Money accounting value={r.credit} /> },
   ];
 
   const scope =

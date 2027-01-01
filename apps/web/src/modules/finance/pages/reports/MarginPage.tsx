@@ -4,7 +4,7 @@ import { formatDate, formatIDR, monthStartWIB, todayWIB } from "@/shared/lib/for
 import { useAsyncData } from "@/shared/hooks/use-async-data";
 import { financeReportsService } from "@/modules/finance/services/reports.service";
 import { useDraftFilters } from "@/modules/finance/hooks/use-draft-filters";
-import { AccountingTable } from "@/modules/finance/components/AccountingTable";
+import { AccountingTable, StackedName } from "@/modules/finance/components/AccountingTable";
 import type { AccountingColumn } from "@/modules/finance/components/AccountingTable";
 import { BranchScopeSelect } from "@/modules/finance/components/BranchScopeSelect";
 import { ReportShell } from "@/modules/finance/components/ReportShell";
@@ -30,11 +30,17 @@ export default function MarginPage() {
   const rows = data?.breakdown ?? [];
 
   const columns: AccountingColumn<ProductMarginRow>[] = [
-    { id: "code", header: "Kode", width: "9rem", render: (r) => r.productCode || "-" },
-    { id: "name", header: "Produk", render: (r) => r.productName || "-" },
-    { id: "revenue", header: "Pendapatan", align: "right", width: "11rem", render: (r) => <Money accounting value={r.revenue} /> },
-    { id: "cogs", header: "HPP", align: "right", width: "11rem", render: (r) => <Money accounting value={r.cogs} /> },
-    { id: "gross", header: "Laba kotor", align: "right", width: "11rem", render: (r) => <Money accounting value={r.gross} /> },
+    { id: "code", header: "Kode", width: "9rem", narrow: "hide", render: (r) => r.productCode || "-" },
+    {
+      id: "name",
+      header: "Produk",
+      minWidth: "10rem",
+      narrow: "pin",
+      render: (r) => <StackedName name={r.productName || "-"} detail={r.productCode} />,
+    },
+    { id: "revenue", header: "Pendapatan", align: "right", width: "10rem", render: (r) => <Money accounting value={r.revenue} /> },
+    { id: "cogs", header: "HPP", align: "right", width: "10rem", render: (r) => <Money accounting value={r.cogs} /> },
+    { id: "gross", header: "Laba kotor", align: "right", width: "10rem", render: (r) => <Money accounting value={r.gross} /> },
     {
       id: "percent",
       header: "Marjin",
@@ -45,7 +51,7 @@ export default function MarginPage() {
   ];
 
   return (
-    <ReportShell title="Margin Produk" description="Laba kotor dari buku, total dan per produk. Hanya baca.">
+    <ReportShell title="Marjin Produk" description="Laba kotor dari buku, total dan per produk. Hanya baca.">
       <ReportToolbar
         onApply={apply}
         busy={loading}

@@ -170,13 +170,14 @@ export default function JournalsPage() {
           columns={[
             {
               header: "Nomor",
+              nowrap: true,
               render: (r) => (
                 <Link to={`${ROUTE_PATHS.financeJournals}/${r.id}`} className="font-medium text-primary hover:underline">
                   <DocNumber value={r.number} />
                 </Link>
               ),
             },
-            { header: "Tanggal", render: (r) => formatDate(r.date) },
+            { header: "Tanggal", nowrap: true, render: (r) => formatDate(r.date) },
             { header: "Memo", render: (r) => r.memo || "-" },
             { header: "Sumber", render: (r) => journalSourceLabel(r) },
             { header: "Status", render: (r) => <StatusBadge status={r.status} /> },

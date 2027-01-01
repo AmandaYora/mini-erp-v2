@@ -163,7 +163,7 @@ export default function OpeningPage() {
   return (
     <Page>
       <PageHeader
-        title="Saldo Awal"
+        title="Saldo Awal Akun"
         description="Jurnal cutover satu kali per cabang — tanpa tabel saldo awal, buku langsung membacanya."
         meta={status ? <StatusBadge status="posted" /> : undefined}
       >

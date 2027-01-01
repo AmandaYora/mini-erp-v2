@@ -100,9 +100,9 @@ export default function PartyReconciliationPage() {
                     </Link>
                   ),
                 },
-                { header: "Buku", align: "right", render: (r) => formatIDR(r.books) },
-                { header: "Dokumen", align: "right", render: (r) => formatIDR(r.documents) },
-                { header: "Selisih", align: "right", render: (r) => <span className="font-semibold">{formatIDR(r.difference)}</span> },
+                { header: "Buku", align: "right", nowrap: true, render: (r) => formatIDR(r.books) },
+                { header: "Dokumen", align: "right", nowrap: true, render: (r) => formatIDR(r.documents) },
+                { header: "Selisih", align: "right", nowrap: true, render: (r) => <span className="font-semibold">{formatIDR(r.difference)}</span> },
                 {
                   header: "Keterangan",
                   render: (r) =>

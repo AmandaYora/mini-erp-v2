@@ -137,9 +137,7 @@ describe("Buku besar semua akun (FN-08)", () => {
       meta: { page: 1, limit: 100, total: 2, totalPages: 1 },
     });
     wrap(<GeneralLedgerPage />);
-    const show = screen.getByRole("button", { name: "Tampilkan" });
-    await waitFor(() => expect(show).toBeEnabled());
-    fireEvent.click(show);
+    // Terisi sejak dibuka, tanpa menekan "Tampilkan".
     await waitFor(() => expect(generalLedgerOverview).toHaveBeenCalled());
     expect(await screen.findByText("Kas Tunai")).toBeInTheDocument();
     expect(screen.getByText("Penjualan Barang")).toBeInTheDocument();

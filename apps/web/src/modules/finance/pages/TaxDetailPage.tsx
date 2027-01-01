@@ -11,7 +11,7 @@ import { financeReportsService } from "@/modules/finance/services/reports.servic
 import { useDraftFilters } from "@/modules/finance/hooks/use-draft-filters";
 import { defaultYearMonth } from "@/modules/finance/lib/report-periods";
 import { pageTaxTotals, taxKindLabel, taxKindTone } from "@/modules/finance/lib/tax-detail";
-import { AccountingTable } from "@/modules/finance/components/AccountingTable";
+import { AccountingTable, NarrowOnly } from "@/modules/finance/components/AccountingTable";
 import type { AccountingColumn } from "@/modules/finance/components/AccountingTable";
 import { BranchScopeSelect } from "@/modules/finance/components/BranchScopeSelect";
 import { ReportShell } from "@/modules/finance/components/ReportShell";
@@ -100,14 +100,23 @@ export default function TaxDetailPage() {
     : rows;
 
   const columns: AccountingColumn<Line>[] = [
-    { id: "date", header: "Tanggal", width: "8rem", render: (r) => (r.total ? "" : formatDate(r.date)) },
-    { id: "number", header: "Nomor", width: "11rem", render: (r) => (r.total ? r.number : <span className="font-mono text-xs">{r.number || "-"}</span>) },
+    { id: "date", header: "Tanggal", width: "7.5rem", narrow: "hide", render: (r) => (r.total ? "" : formatDate(r.date)) },
+    { id: "number", header: "Nomor", width: "10.5rem", narrow: "pin", render: (r) =>
+        r.total ? (
+          r.number
+        ) : (
+          <>
+            <span className="font-mono text-xs whitespace-nowrap">{r.number || "-"}</span>
+            <NarrowOnly className="block text-xs text-muted-foreground">{formatDate(r.date)}</NarrowOnly>
+          </>
+        ),
+    },
     { id: "kind", header: "Jenis", width: "8rem", render: (r) => (r.total ? "" : <Badge tone={taxKindTone(r.kind)}>{taxKindLabel(r.kind)}</Badge>) },
-    { id: "memo", header: "Keterangan", render: (r) => (r.total ? "" : r.memo || "-") },
+    { id: "memo", header: "Keterangan", minWidth: "13rem", render: (r) => (r.total ? "" : r.memo || "-") },
     {
       id: "inv",
       header: "No. faktur",
-      width: "10rem",
+      width: "9rem",
       render: (r) =>
         r.total ? (
           ""
@@ -117,11 +126,11 @@ export default function TaxDetailPage() {
           r.taxInvoiceNumber || "-"
         ),
     },
-    { id: "invDate", header: "Tgl. faktur", width: "8rem", render: (r) => (r.total ? "" : formatDate(r.taxInvoiceDate)) },
-    { id: "revenue", header: "Omzet", align: "right", width: "10rem", render: (r) => <Money accounting value={r.revenue} /> },
-    { id: "dpp", header: "DPP", align: "right", width: "10rem", render: (r) => <Money accounting value={r.dpp ?? 0} /> },
-    { id: "ppn", header: "PPN keluaran", align: "right", width: "10rem", render: (r) => <Money accounting value={r.ppn} /> },
-    { id: "ppnIn", header: "PPN masukan", align: "right", width: "10rem", render: (r) => <Money accounting value={r.ppnIn} /> },
+    { id: "invDate", header: "Tgl. faktur", width: "7.5rem", render: (r) => (r.total ? "" : formatDate(r.taxInvoiceDate)) },
+    { id: "revenue", header: "Omzet", align: "right", width: "9.5rem", render: (r) => <Money accounting value={r.revenue} /> },
+    { id: "dpp", header: "DPP", align: "right", width: "9.5rem", render: (r) => <Money accounting value={r.dpp ?? 0} /> },
+    { id: "ppn", header: "PPN keluaran", align: "right", width: "9.5rem", render: (r) => <Money accounting value={r.ppn} /> },
+    { id: "ppnIn", header: "PPN masukan", align: "right", width: "9.5rem", render: (r) => <Money accounting value={r.ppnIn} /> },
   ];
 
   return (
@@ -206,7 +215,7 @@ export default function TaxDetailPage() {
             rowKey={(r) => `${r.kind}-${r.orderId}-${r.date}`}
             emptyTitle="Tidak ada"
             columns={[
-              { header: "Tanggal", render: (r) => formatDate(r.date) },
+              { header: "Tanggal", nowrap: true, render: (r) => formatDate(r.date) },
               { header: "Jenis", render: (r) => (r.kind === "purchase" ? "Pembelian" : "Penjualan") },
               { header: "Pesanan", render: (r) => <span className="font-mono text-xs">{r.orderNumber || "-"}</span> },
               { header: "Pihak", render: (r) => r.partyName || "-" },
@@ -227,7 +236,6 @@ export default function TaxDetailPage() {
           loading={loading}
           error={error}
           onRetry={reload}
-          minWidth="74rem"
           emptyTitle="Belum ada faktur berpajak"
           emptyDescription="Tidak ada penyerahan kena pajak pada periode ini."
         />

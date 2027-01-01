@@ -197,10 +197,10 @@ export function groupSections(
 export const PAGE_TITLES: Record<string, string> = Object.fromEntries(
   MENU_GROUPS.flatMap((group) => group.items.map((item) => [item.path, item.label] as const)),
 );
-PAGE_TITLES[ROUTE_PATHS.taxDetail] = "Rincian Pajak";
+PAGE_TITLES[ROUTE_PATHS.taxDetail] = "Rincian PPN";
 PAGE_TITLES[ROUTE_PATHS.inventoryValue] = "Nilai Persediaan";
-PAGE_TITLES[ROUTE_PATHS.margin] = "Margin Produk";
-PAGE_TITLES[ROUTE_PATHS.cashReport] = "Laporan Kas";
+PAGE_TITLES[ROUTE_PATHS.margin] = "Marjin Produk";
+PAGE_TITLES[ROUTE_PATHS.cashReport] = "Kas";
 PAGE_TITLES[ROUTE_PATHS.selectBranch] = "Pilih Cabang";
 PAGE_TITLES[ROUTE_PATHS.forbidden] = "Akses Ditolak";
 PAGE_TITLES["/print/deliveries"] = "Cetak Surat Jalan";
@@ -229,7 +229,9 @@ export function getBreadcrumb(pathname: string): { group?: string; title: string
   const best = MENU_GROUPS.flatMap((g) => g.items.map((i) => ({ g: g.title, i })))
     .filter(({ i }) => pathname === i.path || pathname.startsWith(`${i.path}/`))
     .sort((a, b) => b.i.path.length - a.i.path.length)[0];
-  return best ? { group: best.g, title, path: best.i.path } : { title };
+  if (best) return { group: best.g, title, path: best.i.path };
+  // Laporan yang dibuka lewat tab, bukan lewat menu (Kas, Marjin, Persediaan, Rincian PPN).
+  return pathname.startsWith("/finance/") ? { group: "Keuangan", title } : { title };
 }
 
 export interface QuickAction {

@@ -42,6 +42,8 @@ export default function CashPage() {
     {
       id: "account",
       header: "Rekening",
+      minWidth: "9rem",
+      narrow: "pin",
       render: (r) =>
         r.total ? (
           r.name

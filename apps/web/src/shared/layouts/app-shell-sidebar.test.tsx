@@ -44,6 +44,19 @@ describe("AppShell — collapse sidebar", () => {
     expect(localStorage.getItem(KEY)).toBe("0");
   });
 
+  it("di tablet mulai sebagai ikon, kecuali pengguna pernah membukanya", () => {
+    const width = window.innerWidth;
+    try {
+      window.innerWidth = 768;
+      expect(sidebarState(renderShell().container)).toBe("collapsed");
+      cleanup();
+      localStorage.setItem(KEY, "0");
+      expect(sidebarState(renderShell().container)).toBe("expanded");
+    } finally {
+      window.innerWidth = width;
+    }
+  });
+
   it("memulai dalam keadaan tertutup bila terakhir ditutup", () => {
     localStorage.setItem(KEY, "1");
     const { container } = renderShell();

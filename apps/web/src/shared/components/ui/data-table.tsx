@@ -8,6 +8,7 @@ import { TableSkeleton } from "../feedback/skeleton";
 import { cn } from "@/shared/lib/cn";
 import { onHiddenColumnsChange, readHiddenColumns, writeHiddenColumns } from "@/shared/lib/list-views";
 import { Button } from "./button";
+import { ScrollRegion } from "./scroll-region";
 
 export type DataTableAlign = "left" | "center" | "right";
 export type SortDir = "asc" | "desc";
@@ -23,6 +24,8 @@ export interface DataTableColumn<T> {
   render: (row: T) => ReactNode;
   /** Kunci sortir server-side; kolom dengan `sortKey` menjadi bisa diklik di header. */
   sortKey?: string;
+  /** Isi tidak dipatah ke baris berikutnya (tanggal, nomor dokumen). */
+  nowrap?: boolean;
   /** Id stabil untuk pilihan kolom (default: header). */
   id?: string;
   /** Tersembunyi secara default; pengguna bisa menampilkannya lewat menu "Kolom". */
@@ -57,6 +60,8 @@ export interface DataTableProps<T> {
   stickyHeader?: boolean;
   /** Tinggi maksimum area tabel sebelum digulir di dalam. */
   maxHeight?: string;
+  /** Lebar minimum sebelum digulir mendatar; kecilkan untuk tabel berkolom sedikit agar muat di HP. */
+  minWidth?: string;
   /** Bila diberikan, pilihan kolom tampil dan disimpan di localStorage dengan kunci ini. */
   columnsKey?: string;
   /** Label aksesibel tabel. */
@@ -101,6 +106,7 @@ export function DataTable<T>({
   bulkActions,
   stickyHeader = true,
   maxHeight = "70vh",
+  minWidth = "640px",
   columnsKey,
   caption,
 }: DataTableProps<T>) {
@@ -197,8 +203,8 @@ export function DataTable<T>({
           )}
         </div>
       )}
-      <div className="overflow-auto" style={{ maxHeight }} role="region" aria-label={caption ?? "Tabel data"} tabIndex={0}>
-        <table className="w-full min-w-[640px] border-collapse">
+      <ScrollRegion label={caption ?? "Tabel data"} maxHeight={maxHeight}>
+        <table className="w-full border-collapse pointer-coarse:[&_td_a:not([data-slot])]:py-2.5" style={{ minWidth }}>
           {caption && <caption className="sr-only">{caption}</caption>}
           <thead className={cn(stickyHeader && "sticky top-0 z-10")}>
             <tr className="border-b border-border bg-background">
@@ -277,6 +283,7 @@ export function DataTable<T>({
                       className={cn(
                         "px-4 py-[var(--row-py)] text-sm text-foreground first:pl-5 last:pr-5",
                         alignClass(col.align),
+                        col.nowrap && "whitespace-nowrap",
                       )}
                     >
                       {col.render(row)}
@@ -287,7 +294,7 @@ export function DataTable<T>({
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
     </div>
   );
 }

@@ -17,12 +17,12 @@ export function Money({
   className?: string;
 }) {
   if (accounting && typeof value === "number" && !Number.isNaN(value)) {
-    if (value === 0) return <span className={cn("tabular text-right", className)}>–</span>;
+    if (value === 0) return <span className={cn("tabular text-right whitespace-nowrap", className)}>–</span>;
     if (value < 0) {
-      return <span className={cn("tabular text-right text-destructive", className)}>({formatIDR(Math.abs(value))})</span>;
+      return <span className={cn("tabular text-right whitespace-nowrap text-destructive", className)}>({formatIDR(Math.abs(value))})</span>;
     }
   }
-  return <span className={cn("tabular text-right", className)}>{formatIDR(value)}</span>;
+  return <span className={cn("tabular text-right whitespace-nowrap", className)}>{formatIDR(value)}</span>;
 }
 
 /** Kuantitas: angka id-ID tabular, jumlah desimal tetap bila `decimals` diberikan. */
@@ -69,7 +69,7 @@ export function DocNumber({ value, copyable = false, className }: { value: strin
           type="button"
           onClick={copy}
           aria-label={copied ? "Tersalin" : `Salin ${value}`}
-          className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="relative rounded p-0.5 text-muted-foreground after:absolute after:-inset-2.5 after:content-[''] hover:bg-muted hover:text-foreground"
         >
           {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
         </button>

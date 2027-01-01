@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { formatNumber } from "@/shared/lib/format";
 import { Button } from "./button";
 
 export interface PaginationProps {
@@ -27,11 +28,11 @@ export function Pagination({
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3">
       <p className="tabular text-sm text-muted-foreground">
         <span className="font-medium text-foreground">
-          {from}–{to}
+          {formatNumber(from)}–{formatNumber(to)}
         </span>{" "}
-        dari <span className="font-medium text-foreground">{total}</span> data
+        dari <span className="font-medium text-foreground">{formatNumber(total)}</span> data
       </p>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {onLimitChange && (
           <label className="mr-2 flex items-center gap-2 text-sm text-muted-foreground">
             Baris
@@ -48,8 +49,8 @@ export function Pagination({
             </select>
           </label>
         )}
-        <span className="tabular mr-1 text-sm text-muted-foreground">
-          Hal. {page} / {totalPages}
+        <span className="tabular mr-1 text-sm whitespace-nowrap text-muted-foreground">
+          Hal. {formatNumber(page)} / {formatNumber(totalPages)}
         </span>
         <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
           <ChevronLeft aria-hidden /> Sebelumnya

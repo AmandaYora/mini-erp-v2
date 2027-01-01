@@ -5,7 +5,7 @@ import { useDraftFilters } from "@/modules/finance/hooks/use-draft-filters";
 import { BranchScopeSelect } from "@/modules/finance/components/BranchScopeSelect";
 import { ReportToolbar } from "@/modules/finance/components/ReportToolbar";
 import { financeReportsService } from "@/modules/finance/services/reports.service";
-import { AccountingTable } from "@/modules/finance/components/AccountingTable";
+import { AccountingTable, StackedName } from "@/modules/finance/components/AccountingTable";
 import type { AccountingColumn } from "@/modules/finance/components/AccountingTable";
 import { ReportShell } from "@/modules/finance/components/ReportShell";
 import { ExportCsvButton } from "@/modules/finance/components/ReportToolbar";
@@ -29,11 +29,17 @@ export default function InventoryValuePage() {
     : positions;
 
   const columns: AccountingColumn<Line>[] = [
-    { id: "code", header: "Kode", width: "9rem", render: (r) => (r.total ? "" : r.productCode || "-") },
-    { id: "name", header: "Produk", render: (r) => r.productName || "-" },
-    { id: "qty", header: "Qty", align: "right", width: "8rem", render: (r) => (r.total ? "" : <Qty value={r.qty} />) },
+    { id: "code", header: "Kode", width: "9rem", narrow: "hide", render: (r) => (r.total ? "" : r.productCode || "-") },
+    {
+      id: "name",
+      header: "Produk",
+      minWidth: "10rem",
+      narrow: "pin",
+      render: (r) => <StackedName name={r.productName || "-"} detail={r.productCode} />,
+    },
+    { id: "qty", header: "Qty", align: "right", width: "6rem", render: (r) => (r.total ? "" : <Qty value={r.qty} />) },
     { id: "avg", header: "Rata-rata", align: "right", width: "10rem", render: (r) => (r.total ? "" : <Money accounting value={r.avgCost} />) },
-    { id: "value", header: "Nilai", align: "right", width: "11rem", render: (r) => <Money accounting value={r.value} /> },
+    { id: "value", header: "Nilai", align: "right", width: "10rem", render: (r) => <Money accounting value={r.value} /> },
   ];
 
   return (

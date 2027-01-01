@@ -1,5 +1,5 @@
-import { useCallback } from "react";
-import { NavLink, useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useRef } from "react";
+import { NavLink, useLocation, useSearchParams } from "react-router-dom";
 import { cn } from "@/shared/lib/cn";
 
 export interface NavTabItem {
@@ -17,8 +17,20 @@ const TAB_LINK =
  * sorotan sidebar dan tombol Kembali browser selalu sesuai laporan yang terbuka.
  */
 export function NavTabs({ items, label = "Bagian" }: { items: NavTabItem[]; label?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
+  // Di HP deretan tab lebih lebar dari layar: bawa tab yang sedang dibuka ke tengah. Hanya scrollLeft
+  // yang diubah (scrollIntoView ikut menggulir halaman).
+  useEffect(() => {
+    const box = ref.current;
+    const tab = box?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!box || !tab) return;
+    const offset = tab.getBoundingClientRect().left - box.getBoundingClientRect().left + box.scrollLeft;
+    box.scrollLeft = offset - (box.clientWidth - tab.offsetWidth) / 2;
+  }, [pathname]);
+
   return (
-    <div role="group" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-border">
+    <div ref={ref} role="group" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-border">
       {items.map((it) => (
         <NavLink
           key={it.to}

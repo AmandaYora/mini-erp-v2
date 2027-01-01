@@ -187,9 +187,9 @@ func (s *Service) restateLocked(ctx context.Context, o RestateCostOptions, date 
 	}
 	balanced := debit == credit && unbalanced == 0
 	rep.Gates = append(rep.Gates, RestateGate{Key: "trial_balance", OK: balanced,
-		Detail: fmt.Sprintf("debit %d, kredit %d, jurnal tidak seimbang %d", debit, credit, unbalanced)})
+		Detail: fmt.Sprintf("debit %s, kredit %s, jurnal tidak seimbang %d", rupiah(debit), rupiah(credit), unbalanced)})
 	rep.Gates = append(rep.Gates, RestateGate{Key: "inventory_recon", OK: before.Consistent,
-		Detail: fmt.Sprintf("buku %d, ledger %d, selisih %d (toleransi %d)", before.Book, before.Ledger, before.Diff, before.Tolerance)})
+		Detail: fmt.Sprintf("buku %s, ledger %s, selisih %s (toleransi %s)", rupiah(before.Book), rupiah(before.Ledger), rupiah(before.Diff), rupiah(before.Tolerance))})
 	rep.Gates = append(rep.Gates, RestateGate{Key: "pending_documents", OK: before.Pending == 0,
 		Detail: fmt.Sprintf("%d dokumen/mutasi belum dijurnal (jurnalkan atau abaikan dulu: nilainya ikut dibaca dari ledger yang akan dikoreksi)", before.Pending)})
 	openPeriodErr := s.requireOpenPeriod(ctx, o.BranchID, date)

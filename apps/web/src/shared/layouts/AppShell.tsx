@@ -54,6 +54,7 @@ import {
 import { CommandPalette, openCommandPalette } from "./command-palette";
 
 const SIDEBAR_KEY = "mini-erp.sidebar.collapsed";
+const TABLET_MAX = 1024;
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -429,10 +430,13 @@ export default function AppShell() {
   // onOpenChange, jadi `open` harus ikut diberikan agar tombol collapse bekerja.
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
     try {
-      return localStorage.getItem(SIDEBAR_KEY) !== "1";
+      const saved = localStorage.getItem(SIDEBAR_KEY);
+      if (saved !== null) return saved !== "1";
     } catch {
-      return true;
+      /* tanpa preferensi tersimpan */
     }
+    // Tablet: menu penuh memakan sepertiga layar, jadi mulai sebagai deretan ikon.
+    return window.innerWidth >= TABLET_MAX;
   });
 
   const visibleGroups = useMemo<VisibleGroup[]>(

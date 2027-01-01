@@ -15,11 +15,9 @@ export function BalanceBadge({ balanced }: { balanced: boolean }) {
 export function JournalLinesTable({
   lines,
   caption = "Baris jurnal",
-  minWidth = "30rem",
 }: {
   lines: JournalLine[] | null | undefined;
   caption?: string;
-  minWidth?: string;
 }) {
   const list = lines ?? [];
   const totals = entryTotals(list);
@@ -31,6 +29,8 @@ export function JournalLinesTable({
     {
       id: "account",
       header: "Akun",
+      minWidth: "9rem",
+      narrow: "pin",
       render: (l) =>
         l.total ? (
           l.accountName
@@ -52,7 +52,6 @@ export function JournalLinesTable({
       rowKey={(r) => (r.total ? "total" : `${r.idx}-${r.accountId}`)}
       rowKind={(r) => (r.total ? "total" : "line")}
       emptyTitle="Tidak ada baris jurnal"
-      minWidth={minWidth}
     />
   );
 }

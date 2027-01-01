@@ -26,8 +26,8 @@ export default function ProfitLossPage() {
   const rows: PLRow[] = report ? buildProfitLossRows(report) : [];
 
   const columns: AccountingColumn<PLRow>[] = [
-    { id: "label", header: "Keterangan", render: (r) => (r.indent ? <span className="pl-6">{r.label}</span> : r.label) },
-    { id: "amount", header: "Jumlah", align: "right", width: "13rem", render: (r) => <Money accounting value={r.amount} /> },
+    { id: "label", header: "Keterangan", minWidth: "10rem", narrow: "pin", render: (r) => (r.indent ? <span className="block pl-6 max-sm:pl-3">{r.label}</span> : r.label) },
+    { id: "amount", header: "Jumlah", align: "right", width: "12rem", render: (r) => <Money accounting value={r.amount} /> },
   ];
 
   return (
