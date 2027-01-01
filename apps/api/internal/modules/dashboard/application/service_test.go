@@ -563,9 +563,14 @@ func TestSummaryPurchasesAndBalancesAsOfToday(t *testing.T) {
 	today := timeutil.NowUTC().In(timeutil.Jakarta).Format("2006-01-02")
 	monthStart := today[:8] + "01"
 	fin := &fakeFinance{trendToday: "echo"}
+	day := purchasingcontracts.OrderReport{Total: 2, GrandTotal: 250000}
+	month := purchasingcontracts.OrderReport{Total: 5, GrandTotal: 900000}
+	if today == monthStart {
+		month = day // on the 1st both periods are the same single day
+	}
 	pu := &fakePurchasing{periods: map[string]purchasingcontracts.OrderReport{
-		today + "|" + today:      {Total: 2, GrandTotal: 250000},
-		monthStart + "|" + today: {Total: 5, GrandTotal: 900000},
+		monthStart + "|" + today: month,
+		today + "|" + today:      day,
 	}}
 	svc := newService(fin, &fakeStock{}, &fakeSales{}, pu)
 	sum, err := svc.Summary(context.Background(), 3)
@@ -576,8 +581,8 @@ func TestSummaryPurchasesAndBalancesAsOfToday(t *testing.T) {
 	if ops.PurchasesToday != 250000 || ops.PurchaseOrdersToday != 2 {
 		t.Fatalf("purchases today = %d (%d PO), want 250000 (2 PO)", ops.PurchasesToday, ops.PurchaseOrdersToday)
 	}
-	if ops.PurchasesMonth != 900000 || ops.PurchaseOrdersMonth != 5 {
-		t.Fatalf("purchases month = %d (%d PO), want 900000 (5 PO)", ops.PurchasesMonth, ops.PurchaseOrdersMonth)
+	if ops.PurchasesMonth != month.GrandTotal || ops.PurchaseOrdersMonth != month.Total {
+		t.Fatalf("purchases month = %d (%d PO), want %d (%d PO)", ops.PurchasesMonth, ops.PurchaseOrdersMonth, month.GrandTotal, month.Total)
 	}
 	if fin.balancesAsOf != today {
 		t.Fatalf("balances asOf = %q, want today %q (balance sheet of today)", fin.balancesAsOf, today)

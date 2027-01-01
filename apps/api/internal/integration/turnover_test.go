@@ -2,12 +2,14 @@ package integration
 
 import (
 	"context"
+	"strconv"
 	"testing"
 
 	deliveryapp "mini-erp/internal/modules/delivery/application"
 	financeapp "mini-erp/internal/modules/finance/application"
 	productapp "mini-erp/internal/modules/product/application"
 	salesapp "mini-erp/internal/modules/sales/application"
+	"mini-erp/internal/shared/timeutil"
 )
 
 // bigTicketPrice / bigTicketCost price a product so that a handful of units
@@ -336,7 +338,13 @@ func TestReversedJournalNetsOrderTurnover(t *testing.T) {
 	freshDB(t)
 	fx := newShop(t, ctx())
 	fx = newBigTicket(t, ctx(), fx)
-	soID := sellAndPost(t, ctx(), fx, 1, "2026-04-10")
+	// The mirror is booked today, so the sale must fall in the same tax year.
+	today := timeutil.TodayWIB()
+	year, err := strconv.Atoi(today[:4])
+	if err != nil {
+		t.Fatal(err)
+	}
+	soID := sellAndPost(t, ctx(), fx, 1, today)
 	var noteID int64
 	if err := testMods.db.QueryRow(`SELECT id FROM delivery_notes WHERE sales_order_id = ?`, soID).Scan(&noteID); err != nil {
 		t.Fatalf("note: %v", err)
@@ -345,8 +353,7 @@ func TestReversedJournalNetsOrderTurnover(t *testing.T) {
 	if _, err := fin.Reverse(ctx(), 0, fx.branchID, mustEntryID(t, fx.branchID, "delivery", noteID), "uji"); err != nil {
 		t.Fatalf("reverse: %v", err)
 	}
-	// The mirror is booked today, so read the whole year.
-	basis, err := fin.GrossTurnoverBasis(ctx(), 2026, 12)
+	basis, err := fin.GrossTurnoverBasis(ctx(), year, 12)
 	if err != nil {
 		t.Fatalf("basis: %v", err)
 	}
