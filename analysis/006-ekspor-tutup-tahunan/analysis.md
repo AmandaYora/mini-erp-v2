@@ -22,21 +22,15 @@ debit/kredit semua akun, dan data pendukungnya) · **Brief desain:** [DESAIN.md]
    neraca adalah laba seumur hidup. Neraca saldo tahunan yang benar memulai akun laba rugi dari 0 dan memindahkan laba
    tahun-tahun sebelumnya ke Laba ditahan.
 3. **Persediaan per tanggal bisa dihitung** dari `finance_inventory_cost_movements.moved_at` (UTC; tidak ada yang kosong
-   dari 39.072 baris). Perbandingan dengan akun Persediaan:
-
-   | Per tanggal | Kartu stok | Akun Persediaan | Selisih |
-   |---|---:|---:|---:|
-   | 31 Jul 2026 | 282.577.719.539 | 282.577.166.243 | −553.296 |
-   | 31 Agu 2026 | 284.125.450.814 | 284.639.718.368 | 514.267.554 |
-   | 30 Sep 2026 | 285.273.054.273 | 285.784.210.984 | 511.156.711 |
-   | 25 Okt 2026 | 283.263.123.827 | 283.264.058.918 | 935.091 |
+   dari 39.072 baris). Dibandingkan akun Persediaan pada akhir Juli, Agustus, September, dan 25 Oktober 2026: selisih kecil
+   di awal dan akhir, membesar di akhir Agustus dan September. (Nilai rupiahnya tidak dicatat di sini karena repo publik.)
 
    Selisih di tengah jalan lalu hilang lagi: ciri beda **tanggal** antara gerak barang dan jurnalnya, bukan nilai yang
    hilang. Laporan harus **menampilkan** selisih ini, tidak menyembunyikannya.
 4. Pembukuan dimulai 1 Juli 2026 (ADR-0018 D9), jadi kolom Januari–Juni 2026 kosong. Berkas harus mengatakannya.
-5. **Stok awal bukan stok fisik.** Seluruh 4.543 baris stok awal berisi qty persis 100 (Rp304,5 M). Per 25 Oktober 2026 masih
-   ada 2.154 produk senilai Rp232,7 M yang belum pernah diopname, sementara omzet ±Rp2,7 M per bulan. Total aset dan modal di
-   neraca ikut meleset. Berkas menampilkannya di Pemeriksaan (alert `inventory.opening_unverified`).
+5. **Stok awal bukan stok fisik.** Seluruh 4.543 baris stok awal berisi qty persis 100. Per 25 Oktober 2026 masih ada 2.154
+   produk yang belum pernah diopname, dan nilainya sebagian besar dari total persediaan. Total aset dan modal di neraca ikut
+   meleset. Berkas menampilkannya di Pemeriksaan (alert `inventory.opening_unverified`).
 
 ## 3. Keputusan
 
